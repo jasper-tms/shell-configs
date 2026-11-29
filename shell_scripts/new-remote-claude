@@ -1,1 +1,8 @@
-../claude/skills/remote-claude-sessions/launch-new-claude-remote-control.sh
+#!/usr/bin/env bash
+# Launch a remote-control Claude session in the current directory by default.
+# A thin wrapper over the remote-claude-sessions launch script (see its --help),
+# whose own default is <claude config dir>/remote-sessions. Setting
+# $CLAUDE_WORK_DIR keeps --dir, a positional directory, and a resumed
+# conversation's directory all taking precedence over the current one.
+launch_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../claude/skills/remote-claude-sessions/launch-new-claude-remote-control.sh"
+CLAUDE_WORK_DIR="${CLAUDE_WORK_DIR:-$PWD}" exec "$launch_script" "$@"

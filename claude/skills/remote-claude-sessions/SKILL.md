@@ -30,12 +30,14 @@ directory and the other is the prompt, so `. "their prompt"` and
 `"their prompt" .` both work. `--dir` and `CLAUDE_WORK_DIR` also set the
 working directory.
 
-The script is also on the `PATH` as `new-remote-claude` (a tracked symlink in
-`shell-configs/shell_scripts/`), so Jasper can run it from any folder:
+Jasper's own command is `new-remote-claude` (a thin wrapper in
+`shell-configs/shell_scripts/`), which defaults the working directory to the
+current folder instead, by setting `CLAUDE_WORK_DIR="$PWD"` when it is unset.
+Agents should call the launch script directly so the default stays
+`remote-sessions`.
 
 ```
-new-remote-claude                      # default working directory
-new-remote-claude .                    # current folder
+new-remote-claude                      # current folder
 new-remote-claude ~/repos/scoreTec/tasks "their prompt"
 ~/.claude/skills/remote-claude-sessions/launch-new-claude-remote-control.sh "their prompt"
 CLAUDE_WORK_DIR=/path/to/project ~/.claude/skills/remote-claude-sessions/launch-new-claude-remote-control.sh
@@ -45,8 +47,10 @@ To continue an earlier conversation instead of starting fresh, pass
 `--continue` (`-c`: the most recent conversation in the working directory) or
 `--resume <session id or search term>` (`-r`). The default "Wait for further
 instructions" prompt is then skipped, so the conversation picks up as it was.
-Use `--dir` to choose the working directory whose latest conversation to
-continue (the script has more options; see `--help`):
+Resuming by session id without `--dir` runs in the directory the conversation
+started in (read from its transcript), ahead of `CLAUDE_WORK_DIR`. Use `--dir`
+to choose the working directory whose latest conversation to continue (the
+script has more options; see `--help`):
 
 ```
 ~/.claude/skills/remote-claude-sessions/launch-new-claude-remote-control.sh -d ~/repos/scoreTec --continue

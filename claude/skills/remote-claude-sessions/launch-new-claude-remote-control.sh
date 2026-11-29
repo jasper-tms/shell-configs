@@ -5,7 +5,8 @@
 # Working directory:
 #   --dir <path>, else a positional argument that is an existing directory
 #   (the first or last positional; the other one is the initial prompt, so
-#   `. "some prompt"` and `"some prompt" .` both work), else $CLAUDE_WORK_DIR,
+#   `. "some prompt"` and `"some prompt" .` both work), else the directory a
+#   conversation resumed by session id started in, else $CLAUDE_WORK_DIR,
 #   else <claude config dir>/remote-sessions/
 #   Created if missing. Workspace trust is pre-accepted for this directory
 #   in the Claude config dir's .claude.json so the trust prompt never appears.
@@ -69,7 +70,8 @@
 #   -r, --resume <value>   Resume a specific conversation by session id or
 #                          search term (claude -r <value>). The value is
 #                          required. Like --continue, sends no default
-#                          initial prompt.
+#                          initial prompt. With a session id and no --dir,
+#                          runs in the directory the conversation started in.
 #   --session-id <uuid>    Give the conversation this session id (a valid
 #                          UUID with no existing transcript), e.g. so it can
 #                          be resumed later with --resume <uuid>. With
@@ -316,10 +318,31 @@ fi
 claude_home="${CLAUDE_HOME:-$HOME}"
 export HOME="$claude_home"
 
-# Resolve work directory: --dir wins, then $CLAUDE_WORK_DIR, then the default
-# under the inherited config dir. Canonicalize so the path used as a key in
-# .claude.json matches what claude itself will use at startup.
-WORK_DIR_RAW="${DIR_OVERRIDE:-${CLAUDE_WORK_DIR:-${CLAUDE_CONFIG_DIR:-$claude_home/.claude}/remote-sessions}}"
+# When resuming by session id without --dir, run in the directory the
+# conversation started in, read from the first "cwd" in its transcript.
+# Searches every account's config dir, since the account is chosen from the
+# working directory below.
+TRANSCRIPT_DIR=""
+uuid_pattern='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+if [ -n "$RESUME_VALUE" ] && [ -z "$DIR_OVERRIDE" ] && [[ "$RESUME_VALUE" =~ $uuid_pattern ]]; then
+    for transcript in ${CONFIG_DIR_OVERRIDE:+"$CONFIG_DIR_OVERRIDE"/projects/*/"$RESUME_VALUE".jsonl} \
+                      "$claude_home"/.claude*/projects/*/"$RESUME_VALUE".jsonl; do
+        [ -f "$transcript" ] || continue
+        TRANSCRIPT_DIR="$(sed -n 's/.*"cwd":"\([^"]*\)".*/\1/p' "$transcript" | head -n 1)"
+        if [ -n "$TRANSCRIPT_DIR" ] && [ ! -d "$TRANSCRIPT_DIR" ]; then
+            echo "Warning: conversation's directory $TRANSCRIPT_DIR no longer exists;" \
+                 "using the default working directory" >&2
+            TRANSCRIPT_DIR=""
+        fi
+        break
+    done
+fi
+
+# Resolve work directory: --dir wins, then the resumed conversation's
+# directory, then $CLAUDE_WORK_DIR, then the default under the inherited
+# config dir. Canonicalize so the path used as a key in .claude.json matches
+# what claude itself will use at startup.
+WORK_DIR_RAW="${DIR_OVERRIDE:-${TRANSCRIPT_DIR:-${CLAUDE_WORK_DIR:-${CLAUDE_CONFIG_DIR:-$claude_home/.claude}/remote-sessions}}}"
 mkdir -p "$WORK_DIR_RAW"
 WORK_DIR="$(cd "$WORK_DIR_RAW" && pwd -P)"
 
