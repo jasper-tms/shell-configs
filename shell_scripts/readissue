@@ -14,6 +14,7 @@ complete discussions at once without fumbling with multiple `gh` commands.
 Usage:
     readissue <repo> <numbers> [--json]
     readissue <numbers> [--json]          # when current folder is a repo, omit the repo argument
+                                          # (uses the 'origin' remote if it is on GitHub)
     readissue <issue-or-pr-url> [--json]  # repo and number both from the URL
 
 <repo> may be given as 'owner/name', as a full GitHub URL, e.g.
@@ -207,7 +208,23 @@ def parse_numbers(tokens):
 
 def detect_current_repo():
     """Return 'owner/name' for the repo of the current directory, or None if
-    the current directory is not a GitHub repo (gh exits non-zero there)."""
+    the current directory is not a GitHub repo.
+
+    A remote named 'origin' that points at GitHub always wins. Otherwise fall
+    back to `gh repo view`, which -- with no default set by `gh repo set-default`
+    -- prefers a remote named 'upstream'. That is why 'origin' is checked first:
+    in a fork whose 'upstream' is a different project, the issues being worked
+    on live on 'origin'."""
+    try:
+        origin = subprocess.run(
+            ["git", "remote", "get-url", "origin"], capture_output=True, text=True
+        )
+    except FileNotFoundError:
+        origin = None
+    if origin is not None and origin.returncode == 0:
+        parsed = parse_repo_url(origin.stdout.strip())
+        if parsed is not None:
+            return parsed[0]
     try:
         result = subprocess.run(
             ["gh", "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"],
