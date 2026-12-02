@@ -84,7 +84,10 @@
 #                          rules (claude --settings).
 #   -a, --add-dir <path>   Give the session access to another directory,
 #                          and load the skills in its .claude/skills/
-#                          (claude --add-dir). Repeatable.
+#                          (claude --add-dir). Repeatable. Trust is
+#                          pre-accepted for it, like the working directory,
+#                          since otherwise claude asks at startup and an
+#                          unattended session hangs there.
 #   -h, --help             Show this help and exit.
 #
 # Examples:
@@ -391,19 +394,27 @@ if [ -n "$SESSION_ID" ]; then
     done
 fi
 
-# Ensure .claude.json marks this directory as trusted.
-CLAUDE_JSON="$claude_json" WORK_DIR="$WORK_DIR" python3 <<'EOF'
+# Ensure .claude.json marks the working directory and every --add-dir as
+# trusted. An untrusted --add-dir makes claude ask "Adding a new directory ...
+# do you trust it?" at startup, which hangs an unattended session.
+trusted_dirs="$WORK_DIR"
+for add_dir in "${ADD_DIRS[@]+"${ADD_DIRS[@]}"}"; do
+    if [ -d "$add_dir" ]; then
+        trusted_dirs+=$'\n'"$(cd "$add_dir" && pwd -P)"
+    fi
+done
+CLAUDE_JSON="$claude_json" TRUSTED_DIRS="$trusted_dirs" python3 <<'EOF'
 import json, os
 p = os.environ["CLAUDE_JSON"]
-work_dir = os.environ["WORK_DIR"]
 try:
     with open(p) as f:
         d = json.load(f)
 except FileNotFoundError:
     d = {}
 projects = d.setdefault("projects", {})
-entry = projects.setdefault(work_dir, {})
-entry["hasTrustDialogAccepted"] = True
+for trusted_dir in os.environ["TRUSTED_DIRS"].splitlines():
+    entry = projects.setdefault(trusted_dir, {})
+    entry["hasTrustDialogAccepted"] = True
 with open(p, "w") as f:
     json.dump(d, f, indent=2)
 EOF
