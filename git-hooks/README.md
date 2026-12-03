@@ -65,8 +65,10 @@ ln -s ../../.githooks/pre-commit .git/hooks/pre-commit
 - `post-checkout.d/10-refresh-uv-editables.sh`
   On a *fresh clone* (git passes an all-zeros previous HEAD), registers the repo
   in the local-packages registry if it belongs to one of your GitHub
-  accounts/orgs. Then, if the repo has a `pyproject.toml`, refreshes its
-  auto-generated `[tool.uv.sources]` block.
+  accounts/orgs. `git worktree add` passes the same all-zeros previous HEAD,
+  but is skipped for registration so a worktree never takes over the main
+  checkout's registry entry. Then, if the repo has a `pyproject.toml`,
+  refreshes its auto-generated `[tool.uv.sources]` block (worktrees included).
 
 - `post-checkout.d/20-symlink-skills.sh`
   Offers to symlink any not-yet-linked Claude skills found in the repo's

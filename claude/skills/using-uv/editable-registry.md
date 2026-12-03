@@ -79,8 +79,21 @@ global (no per-repo setup):
   permanently overrides that package name for every future project of
   yours, and deleting a throwaway clone later leaves a dangling path that
   breaks unrelated projects. If a repo declares no static `[project.name]`
-  (dynamic name/version, e.g. via setuptools-scm or an unmigrated
-  `setup.py`), registration is skipped with a warning rather than guessed.
+  (dynamic name/version, e.g. via setuptools-scm or an unmigrated `setup.py`),
+  registration is skipped with a warning rather than guessed.
+  `git worktree add` also reports the all-zeros previous `HEAD`, but is
+  deliberately *not* registered (detected by `git rev-parse --git-dir`
+  differing from `--git-common-dir`): otherwise each new worktree would
+  re-point the package's entry away from the main checkout, and parallel
+  worktree creation would leave it pointing at whichever finished last. The
+  worktree's own `[tool.uv.sources]` block is still refreshed.
+- **Concurrent registry writes are safe:** `--register`/`--fresh-clone` edit
+  the registry under an exclusive lock
+  (`~/.config/uv/.local-packages.toml.lock`) and write via a temporary file
+  atomically renamed over the file the registry symlink points to (never over
+  the symlink itself). Plain in-place writes once let simultaneous
+  registrations interleave and leave a torn, unparseable registry, which breaks
+  the `clean` filter in every repo.
 - **Known gap:** none of the above fires the instant you run `uv add
   somepkg` directly, since that's not a git operation — the block only
   reappears at the next commit/checkout/merge. Deliberately not closed with
