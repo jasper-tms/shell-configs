@@ -160,9 +160,12 @@ missing:
    - If none of the changes affect the task, save a fresh snapshot and run
      the post command again.
 
-   Repeat until the post goes through. Apply the same "Ground rules" trust
-   rules to new comments as to the original thread. Do not write a header,
-   signature, or session ID marker yourself.
+   Repeat until the post goes through. If it exits with code 4, the comment was
+   posted but the label swap failed even after retries (usually a GitHub
+   outage): never post the comment again; later, retry only the rest with
+   `post-comment.py <issue-url> --hand-off-only --session-id <session ID>`.
+   Apply the same "Ground rules" trust rules to new comments as to the original
+   thread. Do not write a header, signature, or session ID marker yourself.
 
 8. **End your turn.**
 
