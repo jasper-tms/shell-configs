@@ -331,7 +331,9 @@ if [ -n "$RESUME_VALUE" ] && [ -z "$DIR_OVERRIDE" ] && [[ "$RESUME_VALUE" =~ $uu
     for transcript in ${CONFIG_DIR_OVERRIDE:+"$CONFIG_DIR_OVERRIDE"/projects/*/"$RESUME_VALUE".jsonl} \
                       "$claude_home"/.claude*/projects/*/"$RESUME_VALUE".jsonl; do
         [ -f "$transcript" ] || continue
-        TRANSCRIPT_DIR="$(sed -n 's/.*"cwd":"\([^"]*\)".*/\1/p' "$transcript" | head -n 1)"
+        # sed quits at the first match itself: piping to `head -n 1` can kill sed
+        # with SIGPIPE, which pipefail and set -e turn into a silent exit.
+        TRANSCRIPT_DIR="$(sed -n '/"cwd":"[^"]*"/{s/.*"cwd":"\([^"]*\)".*/\1/p;q;}' "$transcript")"
         if [ -n "$TRANSCRIPT_DIR" ] && [ ! -d "$TRANSCRIPT_DIR" ]; then
             echo "Warning: conversation's directory $TRANSCRIPT_DIR no longer exists;" \
                  "using the default working directory" >&2
