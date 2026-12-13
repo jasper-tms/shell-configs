@@ -23,6 +23,7 @@ if ! command -v rewrap-markdown >/dev/null; then
 fi
 
 blocked_paths=()
+blocked_line_ranges=()
 while IFS= read -r -d '' path; do
     directory="$(dirname "$path")"
     belongs_to_skill=false
@@ -58,6 +59,7 @@ while IFS= read -r -d '' path; do
     fi
     if ! git diff --quiet -- "$path"; then
         blocked_paths+=("$path")
+        blocked_line_ranges+=("$changed_lines")
         continue
     fi
     rewrap-markdown --lines "$changed_lines" "$path" >/dev/null
@@ -74,9 +76,22 @@ while IFS= read -r -d '' path; do
 done < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.md')
 
 if [ ${#blocked_paths[@]} -gt 0 ]; then
-    echo "error: these skill files need re-wrapping but also have unstaged changes:" >&2
-    printf '    %s\n' "${blocked_paths[@]}" >&2
-    echo "Stage or stash the unstaged changes, or run rewrap-markdown on them" >&2
-    echo "yourself, then commit again." >&2
+    echo "error: the paragraphs this commit touches in these skill files need" >&2
+    echo "re-wrapping, but the files also have unstaged changes (line numbers are" >&2
+    echo "of the staged version):" >&2
+    for index in "${!blocked_paths[@]}"; do
+        echo "    ${blocked_paths[$index]} (lines ${blocked_line_ranges[$index]})" >&2
+    done
+    echo "Either stage the unstaged changes too, or stash them, then commit again;" >&2
+    echo "this hook then re-wraps only the touched paragraphs. Or re-wrap just" >&2
+    echo "those paragraphs of the staged version, leaving the working tree alone:" >&2
+    for index in "${!blocked_paths[@]}"; do
+        path="${blocked_paths[$index]}"
+        echo "    blob=\$(git show ':$path' | rewrap-markdown --lines ${blocked_line_ranges[$index]} - | git hash-object -w --stdin) && git update-index --cacheinfo 100644,\$blob,'$path'" >&2
+    done
+    echo "(The working tree then keeps the old wrapping of those paragraphs until" >&2
+    echo "the file is next committed.)" >&2
+    echo "Don't run rewrap-markdown on the file without --lines: that re-wraps the" >&2
+    echo "whole file, not just what this commit touches." >&2
     exit 1
 fi
