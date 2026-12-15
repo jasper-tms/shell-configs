@@ -15,22 +15,69 @@ description: Load when using the YouTube or YouTube Music APIs, or when a YouTub
   signed-in music.youtube.com website shows, including `LM`. Undocumented, so
   its response layout can change without notice.
 
+## Calling the Data API: use `youtube_data_api.py`
+
+Never put a key in a command (no `curl ...key=$(cat ...)`): call the API
+through `youtube_data_api.py` in this skill's folder, which loads the key
+itself and never prints it. Standard library only, so plain `python3` runs it.
+
+Every call must name the Google account whose key to use: `--account <email>`
+(before the command), `YOUTUBE_ACCOUNT=<email>` in the environment, or
+`youtube_data_api.account = '<email>'` in Python. With none, it stops with an
+error. The only key so far is jasper.s.phelps@gmail.com's.
+
+```bash
+api=~/.claude/skills/youtube-apis/youtube_data_api.py
+export YOUTUBE_ACCOUNT=jasper.s.phelps@gmail.com
+python3 $api check-key                  # works? (shows only the last 4 chars)
+python3 $api channel @SomeHandle        # or a UC... channel ID
+python3 $api uploads UC... | jq -r '.[] | [.contentDetails.videoPublishedAt,
+    .contentDetails.videoId, .snippet.title] | @tsv'
+python3 $api videos <id> <id> ...
+python3 $api playlist <playlist ID>
+python3 $api comments <video ID>
+python3 $api search 'some words' --channel-id UC... --published-after \
+    2020-05-01T00:00:00Z --max-items 50
+python3 $api request <resource> part=snippet id=... [--all-pages]  # anything
+```
+
+- All commands print JSON (raw API resources), for `jq`. Errors print the
+  status and Google's reason, never the URL (it contains the key).
+- Quota: `search` costs 100 units per 50 results; everything else costs 1 unit
+  per 50 items. To scan a whole channel, use `uploads` (all public videos, with
+  full descriptions) and filter locally, not repeated searches.
+- In Python: `sys.path.insert(0, os.path.expanduser(
+  '~/.claude/skills/youtube-apis'))`, `import youtube_data_api`, set
+  `youtube_data_api.account`, then `youtube_data_api.channel_uploads(
+  handle='@...')`, `.get_videos([...])`, `.search(...)`, `.request('resource',
+  part=...)`, and so on.
+- The Data API cannot read anyone's watch history, even with OAuth (removed in
+  2016). For that, use a Google Takeout export: the records repo keeps them in
+  `google_takeout/`.
+
 ## Where the credentials live
 
 Never read or print credential files (deny rules block `.env` anyway). Let
 scripts load them, and ask Jasper to paste new values in.
 
-- API key, one shared key:
-  - records repo: `backup_youtube_playlists/api_key.txt` (gitignored)
-  - movim/youtube-sports-video-channels: `YOUTUBE_API_KEY=` in the repo-root
-    `.env` (template: `env.example`). Test it with `uv run python
-    scripts/check_api_key.py`, which never prints the key; `--show-key-suffix`
-    prints its first and last 4 characters.
+- Data API keys, one per Google account, as environment variables named
+  `YOUTUBE_API_KEY_<account>`, set wherever Jasper sets environment variables;
+  read only from the environment, never from a file (a session started before a
+  key was added won't see it until restarted). `<account>` is the email address
+  with `@` written as `_at_` and every other character that is not a letter,
+  digit or underscore written as `_` (shell names cannot hold `@` or `.`), so
+  jasper.s.phelps@gmail.com's key is
+  `YOUTUBE_API_KEY_jasper_s_phelps_at_gmail_com`. Read by
+  `youtube_data_api.py`, by the records repo's `backup_youtube_playlists.sh`
+  (account set at its top) and by movim/youtube-sports-video-channels. New code
+  should read the environment variable the same way and name its account
+  explicitly.
+- movim/youtube-sports-video-channels reads the same variable: its account is
+  `YOUTUBE_ACCOUNT` in `yt_channels/api.py`. Test it with `python
+  scripts/check_credentials.py`, which never prints the key;
+  `--show-key-suffix` prints its first and last 4 characters.
 - YouTube Music cookie: records repo, `backup_youtube_playlists/.env`, as
   `YOUTUBE_MUSIC_COOKIE="<cookie header value>"`.
-
-A new script in another repo gets its own gitignored `.env`, filled in by
-Jasper, rather than reading another repo's.
 
 ## The Data API key
 
