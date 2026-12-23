@@ -30,9 +30,17 @@ print_pause_secs=0.05
 # timeout is pull_timeout_secs unless the repo overrides it with its own
 # `pullrepos.timeout` git config setting (for repos known to pull slowly,
 # set via `git config pullrepos.timeout 120` inside the repo).
-# Prints the combined stdout/stderr of the pull (or a failure notice) and
-# returns non-zero only if every attempt timed out.
+# Prints the combined stdout/stderr of the pull (or a failure notice). If an
+# earlier attempt timed out, also prints how the final attempt turned out, so
+# the timeout notice is always followed up -- even for a repo that was already
+# up to date, which would otherwise be left out of the output.
+# Returns git's own exit status, or 124 if every attempt timed out.
 pull_with_retry() {
+    # Re-assert job control here, because the $(...) this function is called
+    # from turns it off. Without this, the `git pull` below doesn't get its
+    # own process group, so kill -- -"$pid" silently fails and a hung pull
+    # only ever stops when it finishes on its own.
+    set -m
     local attempt=1
     local tmpfile elapsed pid status
     local timeout_secs
@@ -63,13 +71,20 @@ pull_with_retry() {
         status=$?
         cat "$tmpfile"
         rm -f "$tmpfile"
+        if [ "$attempt" -gt 1 ]; then
+            if [ "$status" -eq 0 ]; then
+                echo "git pull succeeded on attempt $attempt/$pull_max_attempts"
+            else
+                echo "git pull failed on attempt $attempt/$pull_max_attempts"
+            fi
+        fi
         # Propagate git's own exit status so the caller can tell an auth
         # failure (git exited non-zero, fast) from a real hang (timed out,
         # handled above). Auth failures must NOT be retried -- they're not
         # transient, and retrying just triples the noise.
         return "$status"
     done
-    echo "git pull failed: timed out on all $pull_max_attempts attempts" >&2
+    echo "git pull failed: timed out on all $pull_max_attempts attempts"
     return 124
 }
 
@@ -87,9 +102,10 @@ while [ $# -gt 0 ]; do
             echo "Run \`git pull\` on every repo found in ~/repos or /workspace/repos."
             echo "Give an optional folder argument (e.g. \`pullrepos .\`) to use that"
             echo "folder as the repo root instead of the default locations."
-            echo "By default only repos with something new to report are printed."
-            echo "With -v, every repo is printed as it is pulled, even if it was"
-            echo "already up to date."
+            echo "By default only repos that have something new to report"
+            echo "or that timed out at least once are printed. With -v, every repo is printed"
+            echo "as it is pulled, even if it was already up to date. The last line"
+            echo "says how many repos were pulled successfully."
             echo "If a pull takes longer than ${pull_timeout_secs}s it is cancelled and retried,"
             echo "up to $pull_max_attempts attempts total. A repo that pulls slowly can"
             echo "get a longer timeout by running this inside it:"
@@ -161,20 +177,13 @@ auth_files=()
 auth_failures=()
 started=0
 finished=0
+succeeded=0
 while [ "$finished" -lt "$total_repos" ]; do
     while [ "$started" -lt "$total_repos" ] && [ "$(jobs -rp | wc -l)" -lt "$max_parallel_pulls" ]; do
         repo_dir=${repo_dirs[$started]}
         result_file=$(mktemp)
         auth_fail_file=$(mktemp)
         (
-            # Re-assert job control: a background job started inside a
-            # subshell that is itself backgrounded does not get its own
-            # process group on its own, even though -m is inherited from
-            # the parent shell. Without this, pull_with_retry's
-            # kill -- -"$pid" targets a process group that was never
-            # created, silently fails, and the hung `git pull` only ever
-            # stops when it finishes on its own.
-            set -m
             cd "$repo_dir" || exit 1
             output=$(pull_with_retry)
             status=$?
@@ -194,6 +203,8 @@ while [ "$finished" -lt "$total_repos" ]; do
                 echo "$output"
                 echo
             fi
+            # Lets the parent count successes.
+            exit "$status"
         ) >"$result_file" &
         pids[$started]=$!
         result_files[$started]=$result_file
@@ -205,7 +216,9 @@ while [ "$finished" -lt "$total_repos" ]; do
     for idx in "${!pids[@]}"; do
         pid=${pids[$idx]}
         if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
-            wait "$pid" 2>/dev/null
+            if wait "$pid" 2>/dev/null; then
+                succeeded=$((succeeded + 1))
+            fi
             cat "${result_files[$idx]}"
             rm -f "${result_files[$idx]}"
             if [ -s "${auth_files[$idx]}" ]; then
@@ -238,4 +251,7 @@ if [ "${#auth_failures[@]}" -gt 0 ]; then
     echo "Credentials aren't cached. Set them up once, then re-run pullrepos:"
     echo "  gh auth login                                  # recommended, or"
     echo "  git config --global credential.helper store    # cache them on disk"
+    echo
 fi
+
+echo "Successfully pulled $succeeded/$total_repos repos"
