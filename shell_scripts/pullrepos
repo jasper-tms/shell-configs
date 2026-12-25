@@ -104,8 +104,9 @@ while [ $# -gt 0 ]; do
             echo "folder as the repo root instead of the default locations."
             echo "By default only repos that have something new to report"
             echo "or that timed out at least once are printed. With -v, every repo is printed"
-            echo "as it is pulled, even if it was already up to date. The last line"
-            echo "says how many repos were pulled successfully."
+            echo "as it is pulled, even if it was already up to date. The end of"
+            echo "the output says how many repos were pulled successfully, then lists"
+            echo "any repos that failed along with their error messages."
             echo "If a pull takes longer than ${pull_timeout_secs}s it is cancelled and retried,"
             echo "up to $pull_max_attempts attempts total. A repo that pulls slowly can"
             echo "get a longer timeout by running this inside it:"
@@ -175,6 +176,9 @@ pids=()
 result_files=()
 auth_files=()
 auth_failures=()
+failure_files=()
+failed_repos=()
+failure_messages=()
 started=0
 finished=0
 succeeded=0
@@ -183,8 +187,9 @@ while [ "$finished" -lt "$total_repos" ]; do
         repo_dir=${repo_dirs[$started]}
         result_file=$(mktemp)
         auth_fail_file=$(mktemp)
+        failure_file=$(mktemp)
         (
-            cd "$repo_dir" || exit 1
+            cd "$repo_dir" 2>"$failure_file" || exit 1
             output=$(pull_with_retry)
             status=$?
             if [ "$status" -ne 0 ] && printf '%s' "$output" | grep -qiE 'could not read (Username|Password)|terminal prompts disabled|Authentication failed|Invalid username or (token|password)'; then
@@ -192,6 +197,12 @@ while [ "$finished" -lt "$total_repos" ]; do
                 # of the streaming output and record this repo for the
                 # end-of-run "needs authentication" summary instead.
                 printf '%s\n' "$repo_dir" >"$auth_fail_file"
+            elif [ "$status" -ne 0 ]; then
+                # Hold the error for the end-of-run failure summary, leaving
+                # out git's list of fetched branches and tags (which can be
+                # hundreds of lines) so the error itself is easy to see.
+                # Rejected refs (" ! [rejected] ...") are errors, so keep them.
+                printf '%s\n' "$output" | grep -vE '^From |^ [ *+t=-] .* -> ' >"$failure_file"
             elif [ "$output" = "Already up to date." ]; then
                 if [ "$verbose" = true ]; then
                     echo "$repo_dir"
@@ -209,6 +220,7 @@ while [ "$finished" -lt "$total_repos" ]; do
         pids[$started]=$!
         result_files[$started]=$result_file
         auth_files[$started]=$auth_fail_file
+        failure_files[$started]=$failure_file
         started=$((started + 1))
     done
 
@@ -216,15 +228,20 @@ while [ "$finished" -lt "$total_repos" ]; do
     for idx in "${!pids[@]}"; do
         pid=${pids[$idx]}
         if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
-            if wait "$pid" 2>/dev/null; then
-                succeeded=$((succeeded + 1))
-            fi
+            wait "$pid" 2>/dev/null
+            status=$?
             cat "${result_files[$idx]}"
             rm -f "${result_files[$idx]}"
-            if [ -s "${auth_files[$idx]}" ]; then
+            if [ "$status" -eq 0 ]; then
+                succeeded=$((succeeded + 1))
+            elif [ -s "${auth_files[$idx]}" ]; then
                 auth_failures+=("$(cat "${auth_files[$idx]}")")
+            else
+                message=$(cat "${failure_files[$idx]}")
+                failed_repos+=("${repo_dirs[$idx]}")
+                failure_messages+=("${message:-git pull exited with status $status and no error message}")
             fi
-            rm -f "${auth_files[$idx]}"
+            rm -f "${auth_files[$idx]}" "${failure_files[$idx]}"
             pids[$idx]=
             finished=$((finished + 1))
             dispatched=true
@@ -254,4 +271,19 @@ if [ "${#auth_failures[@]}" -gt 0 ]; then
     echo
 fi
 
+# Separate the summary from the raw per-repo output above it.
+echo "----------------------------------------"
 echo "Successfully pulled $succeeded/$total_repos repos"
+
+# Report every other failure, with its error message, as the very last thing
+# printed so it is the first thing seen when the run ends.
+if [ "${#failed_repos[@]}" -gt 0 ]; then
+    echo
+    echo "Failed to pull ${#failed_repos[@]} repo(s):"
+    echo
+    for idx in "${!failed_repos[@]}"; do
+        echo "${failed_repos[$idx]}"
+        printf '%s\n' "${failure_messages[$idx]}" | sed 's/^/    /'
+        echo
+    done
+fi
