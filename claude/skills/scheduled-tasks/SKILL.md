@@ -11,7 +11,8 @@ separate parts:
 
 - The code that runs a queue, whatever the tasks and the machine, is next to
   this SKILL.md: `run_queue.py`, `run_task.py`, `send_daily_report.py` and
-  `run_headless_claude.sh`. Call them by full path.
+  `run_headless_claude.sh`. Call them by full path. `templates/` has a file to
+  copy for everything that you or the user must write.
 - Any repo can have a `scheduled-tasks/` folder with the tasks of its domain,
   like many have an `agent-skills/` folder. It does not say when or on which
   machine they run.
@@ -43,43 +44,17 @@ in a `tasks.toml` with `own_cron_entry = true` and have cron call
      task must remember and for its credentials. Never keep these in the repo.
    - `RUN_HEADLESS_CLAUDE`: the script that launches a Claude agent.
 
-   Plain code:
+   Start from a copy of a template in `templates/`:
+   - `run-code.sh`: plain code.
+   - `run-claude-agent.sh`: a Claude agent. `RUN_HEADLESS_CLAUDE` tells it how
+     to write the report, so the prompt only describes the work and what
+     deserves `attention`.
 
-   ```bash
-   #!/usr/bin/env bash
-   set -euo pipefail
-   used="$(df --output=pcent / | tail -1 | tr -dc 0-9)"
-   status=quiet
-   [ "$used" -lt 90 ] || status=attention
-   printf 'STATUS: %s\nHEADLINE: disk is %s%% full\n' "$status" "$used" \
-       > "$TASK_REPORT_FILE"
-   ```
-
-   A Claude agent. The script tells it how to write the report, so the prompt
-   only describes the work and what deserves `attention`:
-
-   ```bash
-   #!/usr/bin/env bash
-   set -euo pipefail
-   "$RUN_HEADLESS_CLAUDE" --directory "$(git rev-parse --show-toplevel)" <<'PROMPT'
-   Check the open issues for ... It needs attention only if ...
-   PROMPT
-   ```
-
-   Its options (model, effort, retries, extra directories) are listed at the
-   top of `run_headless_claude.sh`. The agent runs in auto mode. If a hook
-   denies it a push to `main`, push from `run.sh` after it exits.
-2. List it in `scheduled-tasks/tasks.toml`. Tasks run in the order listed:
-
-   ```toml
-   [[task]]
-   name = 'check-disk'         # unique among all repos
-   every_days = 1              # 7 for weekly
-   # Optional; these are the defaults:
-   time_limit_hours = 1        # it is stopped after this
-   script = 'check-disk/run.sh'
-   own_cron_entry = false      # true keeps it out of the queue
-   ```
+   The options for an agent (model, effort, retries, extra directories) are
+   listed at the top of `run_headless_claude.sh`. The agent runs in auto mode.
+   If a hook denies it a push to `main`, push from `run.sh` after it exits.
+2. List it in `scheduled-tasks/tasks.toml`, whose format is in
+   `templates/tasks.toml`.
 
    A task is due when its last successful run started at least `every_days`
    days ago, so a failed one is tried again the next day, and one missed while
@@ -115,21 +90,30 @@ let a failing task fail: do not catch errors just to exit 0. A task that
 remembers something (like "last entry seen") must update it only after writing
 the report.
 
+## Silencing a known failure
+
+When a task keeps reporting something the user has accepted for now, do not
+weaken the task. Add an entry to
+`~/.config/scheduled-tasks/expected-reports.toml`, starting from
+`templates/expected-reports.toml`.
+
+While the headline and body contain all the `texts` word for word, that report
+is `quiet`: the email has only its headline, with the reason. Anything else is
+reported as usual, so include text that changes when something new goes wrong,
+such as the number of failures. Remove the entry once the failure is over.
+
 ## Setting up a machine
 
 1. Link the wanted folders in `~/.config/scheduled-tasks/`, as above.
 2. Have the user create `~/.config/scheduled-tasks/.env.email-configuration`
-   from `email-configuration-example.txt`. It holds a password, so do not read
-   it.
+   from `templates/email-configuration.txt`. It holds a password, so do not
+   read it.
 3. Optional: `~/.config/scheduled-tasks/before-each-task`, an executable that
-   runs before every task, for example to repair the network connection.
-4. Run `mkdir -p ~/.local/state/scheduled-tasks` and add the cron entries, with
-   full paths and the queue well before the email:
-
-   ```
-   0 4 * * * <this folder>/run_queue.py >> <home>/.local/state/scheduled-tasks/queue.log 2>&1
-   0 9 * * * <this folder>/send_daily_report.py >> <home>/.local/state/scheduled-tasks/daily-report.log 2>&1
-   ```
+   runs before every task, for example to repair the network connection
+   (`templates/before-each-task`).
+4. Run `mkdir -p ~/.local/state/scheduled-tasks` and add the cron entries in
+   `templates/crontab.txt`, with full paths and the queue well before the
+   email.
 
 To stop running a repo's tasks here, for example because another machine takes
 them over, remove its link.

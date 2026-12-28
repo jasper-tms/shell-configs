@@ -6,7 +6,7 @@ It covers each run recorded by `run_task.py` that has not been emailed yet, and
 each task that should have run by now but did not start. It is sent every day,
 even when all is quiet, so a day without it means it is broken. It is configured
 in `~/.config/scheduled-tasks/.env.email-configuration`, described in
-`email-configuration-example.txt`.
+`templates/email-configuration.txt`.
 
 A task's report file looks like this:
 
@@ -19,6 +19,9 @@ The status is 'quiet' (only the headline is emailed), 'report' (worth reading)
 or 'attention' (the user must do something). 'ok' means the same as 'report'. A
 run is BROKEN if it exited with an error, was killed, never started, or wrote
 no report.
+
+`~/.config/scheduled-tasks/expected-reports.toml` can make a report that is
+known and accepted quiet; SKILL.md describes it.
 """
 import argparse
 import dataclasses
@@ -36,11 +39,13 @@ import socket
 import ssl
 import sys
 import time
+import tomllib
 
 import run_queue
 import run_task
 
 EMAIL_CONFIGURATION_PATH = run_task.CONFIG_DIRECTORY / '.env.email-configuration'
+EXPECTED_REPORTS_PATH = run_task.CONFIG_DIRECTORY / 'expected-reports.toml'
 LAST_REPORT_PATH = run_task.STATE_DIRECTORY / 'last_daily_report.json'
 # From most to least urgent, which is also their order in the email.
 LEVELS = ['BROKEN', 'ATTENTION', 'REPORT', 'QUIET']
@@ -131,6 +136,43 @@ def entry_for_run(run_directory: pathlib.Path) -> tuple:
     parts.append(f'The end of {run_directory}/output.log:\n\n'
                  + (tail or '(it printed nothing)'))
     return Entry('BROKEN', run['task'], problem, '\n\n'.join(parts)), True
+
+
+def quiet_expected(entries: list) -> list:
+    """
+    Make the reports that `EXPECTED_REPORTS_PATH` expects quiet.
+
+    An expected report contains every one of its `texts`, word for word. A
+    BROKEN run is never made quiet.
+
+    Returns
+    -------
+    list of Entry
+        One BROKEN entry if the file cannot be used, otherwise empty.
+    """
+    if not EXPECTED_REPORTS_PATH.exists():
+        return []
+    try:
+        expected_reports = [
+            (expected['task'], expected['reason'], expected['texts'])
+            for expected in tomllib.loads(EXPECTED_REPORTS_PATH.read_text())['expected']]
+        for _, _, texts in expected_reports:
+            if not (isinstance(texts, list) and texts
+                    and all(isinstance(text, str) and text.strip() for text in texts)):
+                raise ValueError('`texts` must be a list of non-empty strings')
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return [Entry('BROKEN', 'daily-report',
+                      f'{EXPECTED_REPORTS_PATH} cannot be used, so it silenced '
+                      'nothing', repr(error))]
+    for entry in entries:
+        for task, reason, texts in expected_reports:
+            if (entry.task == task and entry.level in ('ATTENTION', 'REPORT')
+                    and all(text.strip() in f'{entry.headline}\n{entry.body}'
+                            for text in texts)):
+                entry.level = 'QUIET'
+                entry.headline += f' (expected: {reason})'
+                break
+    return []
 
 
 def missing_run_entries(now: datetime.datetime) -> list:
@@ -275,6 +317,7 @@ def main() -> None:
         entries.append(Entry('BROKEN', 'daily-report', 'could not check for missed '
                              'runs', repr(error)))
 
+    entries += quiet_expected(entries)
     subject, body = compose(entries, start, end)
     if options.preview:
         print(f'Subject: {subject}\n\n{body}')

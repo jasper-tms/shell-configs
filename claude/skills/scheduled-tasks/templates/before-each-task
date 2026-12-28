@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Runs before every scheduled task, for at most a minute. The task runs even if
+# this fails.
+if ! <check that something every task needs is working>; then
+    echo '<what is wrong>; repairing it'
+    <repair it>
+fi

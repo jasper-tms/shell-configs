@@ -1,0 +1,5 @@
+# The queue of scheduled tasks, and well after it the email about them
+0 4 * * * <this skill's folder>/run_queue.py >> <home>/.local/state/scheduled-tasks/queue.log 2>&1
+0 9 * * * <this skill's folder>/send_daily_report.py >> <home>/.local/state/scheduled-tasks/daily-report.log 2>&1
+# Only for a task with `own_cron_entry = true`
+<minute> <hour> * * * <this skill's folder>/run_task.py <task>
