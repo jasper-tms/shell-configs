@@ -210,6 +210,8 @@
       "Read(~/.zsh_history)",
       "Read(**/.env)",
       "Read(**/.env.*)",
+      "Read(**/*.env)",
+      "Read(**/*.env.*)",
       "Bash(*bashrc*)",
       "Bash(*zshrc*)",
       "Bash(*bash_profile*)",
@@ -235,7 +237,8 @@
       "Bash(*.env)",
       "Bash(*.env.*)",
       "Bash(* .env)",
-      "Bash(* .env *)"
+      "Bash(* .env *)",
+      "Bash(*.env *)"
     ],
     "ask": [
       "Bash(brew install*)",
