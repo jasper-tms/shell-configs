@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
-# Runs before every scheduled task, for at most a minute. The task runs even if
-# this fails.
+# Runs before every scheduled task. The task waits for this to finish, but if
+# it is still running after 60 seconds, it is killed and the task starts. The
+# task also starts if this fails.
+#
+# This file is run directly, so its first line sets the language: for example
+# `#!/usr/bin/env bash` for a shell script or `#!/usr/bin/env python3` for
+# Python. It must be executable (`chmod +x`) and be named exactly
+# `before-each-task`, without an extension such as .sh or .py, or it will not
+# run. It gets cron's environment, without the PATH and API keys that your
+# shell startup files set.
 if ! <check that something every task needs is working>; then
     echo '<what is wrong>; repairing it'
     <repair it>
