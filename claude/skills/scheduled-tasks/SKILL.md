@@ -13,11 +13,15 @@ separate parts:
   this SKILL.md: `run_queue.py`, `run_task.py`, `send_daily_report.py` and
   `run_headless_claude.sh`. Call them by full path. `templates/` has a file to
   copy for everything that you or the user must write.
-- Any repo can have a `scheduled-tasks/` folder with the tasks of its domain,
-  like many have an `agent-skills/` folder. It does not say when or on which
-  machine they run.
-- A machine picks up such folders by linking them in
-  `~/.config/scheduled-tasks/`, and has the two cron entries.
+- A task is a folder with a script and a `task.toml`, which holds the task's
+  own defaults, such as how often it runs. It lives in the repo whose domain it
+  belongs to, usually in its `scheduled-tasks/` folder. That folder has nothing
+  about the tasks outside their own folders.
+- A machine runs the tasks that are linked, one by one, in
+  `~/.config/scheduled-tasks/`, like skills in `~/.claude/skills/`. There,
+  every folder is a task, and every file is the machine's own configuration.
+  Its `config.toml` can set the order of the tasks and override their defaults.
+  Its crontab has the two cron entries.
 
 ## First decide: queue, or its own cron entry?
 
@@ -29,9 +33,11 @@ own cron entry (or systemd timer) and why, and set it up that way if they
 agree. Existing jobs like that (watchers, pollers, repair scripts, syncs) stay
 out of the queue.
 
-A task with its own cron entry can still be part of the daily report: list it
-in a `tasks.toml` with `own_cron_entry = true` and have cron call
-`run_task.py <task>`. That suits anything that runs up to a few times a day.
+A task with its own cron entry can still be part of the daily report: link it
+like any other, set `exclude_from_queue = true` for it in the machine's
+`config.toml`, and have cron call `run_task.py <task>`. The queue then leaves
+it alone, but the email has its report and says if it did not run. That suits
+anything that runs up to a few times a day.
 
 ## Adding a task
 
@@ -53,18 +59,21 @@ in a `tasks.toml` with `own_cron_entry = true` and have cron call
    The options for an agent (model, effort, retries, extra directories) are
    listed at the top of `run_headless_claude.sh`. The agent runs in auto mode.
    If a hook denies it a push to `main`, push from `run.sh` after it exits.
-2. List it in `scheduled-tasks/tasks.toml`, whose format is in
-   `templates/tasks.toml`.
+2. Put a copy of `templates/task.toml` next to the script and set how often the
+   task runs by default.
 
    A task is due when its last successful run started at least `every_days`
    days ago, so a failed one is tried again the next day, and one missed while
    the machine was off runs as soon as it can.
-3. If the folder is new to this machine, link it. The numbers set the order of
-   the folders, so put slow tasks in a late one:
+3. Link it on each machine that should run it. The name of the link is the name
+   of the task:
 
    ```bash
-   ln -s ~/repos/<org>/<repo>/scheduled-tasks ~/.config/scheduled-tasks/50-<name>
+   ln -s ~/repos/<org>/<repo>/scheduled-tasks/<task> ~/.config/scheduled-tasks/
    ```
+
+   If it matters when it runs, or this machine should run it more or less often
+   than its default, change `config.toml` (below).
 4. Test it with `run_task.py --test <task>`, which prints the report. `--test`
    keeps the run out of the email and does not count it as the task's run.
    Arguments after the task name go to its script. Then check the order and
@@ -90,12 +99,26 @@ let a failing task fail: do not catch errors just to exit 0. A task that
 remembers something (like "last entry seen") must update it only after writing
 the report.
 
+## This machine's settings: config.toml
+
+`~/.config/scheduled-tasks/config.toml` is optional, and so is everything in
+it. `templates/config.toml` shows the format:
+
+- `order`: the tasks in the order in which they run, one per line. `'*'` stands
+  for all tasks that are not listed, in alphabetical order. Without it, they
+  come last. Put slow tasks after it, so that a new task does not wait for
+  them.
+- `[tasks.<task>]`: overrides `every_days` or `time_limit_hours`, or sets
+  `exclude_from_queue`.
+- `[[expected_reports]]`: known failures (below).
+
+A mistake in it, or the name of a task that is not linked, is reported in the
+email as `BROKEN: configuration`, and the rest still works.
+
 ## Silencing a known failure
 
 When a task keeps reporting something the user has accepted for now, do not
-weaken the task. Add an entry to
-`~/.config/scheduled-tasks/expected-reports.toml`, starting from
-`templates/expected-reports.toml`.
+weaken the task. Add an `[[expected_reports]]` entry to `config.toml`.
 
 While the headline and body contain all the `texts` word for word, that report
 is `quiet`: the email has only its headline, with the reason. Anything else is
@@ -104,7 +127,8 @@ such as the number of failures. Remove the entry once the failure is over.
 
 ## Setting up a machine
 
-1. Link the wanted folders in `~/.config/scheduled-tasks/`, as above.
+1. Link the wanted tasks in `~/.config/scheduled-tasks/`, as above, and add a
+   `config.toml` if needed.
 2. Have the user create `~/.config/scheduled-tasks/.env.email-configuration`
    from `templates/email-configuration.txt`. It holds a password, so do not
    read it.
@@ -115,8 +139,8 @@ such as the number of failures. Remove the entry once the failure is over.
    `templates/crontab.txt`, with full paths and the queue well before the
    email.
 
-To stop running a repo's tasks here, for example because another machine takes
-them over, remove its link.
+To stop running a task here, for example because another machine takes it over,
+remove its link and its name in `config.toml`.
 
 ## Looking into a run
 

@@ -2,7 +2,7 @@
 """
 Run every scheduled task that is due, one after the other.
 
-This machine's crontab calls this once a day. The tasks come from the lists
+This machine's crontab calls this once a day. The tasks are the folders
 linked in `~/.config/scheduled-tasks/` (see the SKILL.md next to this file). A
 task is due when its last successful run was at least `every_days` days ago, so
 a failed one is tried again the next time.
@@ -38,7 +38,7 @@ def main() -> None:
     today = datetime.date.today()
     if options.list:
         for task in tasks:
-            state = ('has its own crontab entry' if task.own_cron_entry else
+            state = ('excluded from the queue' if task.exclude_from_queue else
                      'due' if run_task.is_due(task, successes, today) else 'not due')
             print(f'{task.name}: every {task.every_days} day(s), at most '
                   f'{task.time_limit_hours} hour(s), {state} ({task.script})')
@@ -50,7 +50,7 @@ def main() -> None:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             sys.exit('The queue is already running.')
-        planned = [task for task in tasks if not task.own_cron_entry
+        planned = [task for task in tasks if not task.exclude_from_queue
                    and run_task.is_due(task, successes, today)]
         run_task.write_json(QUEUE_PATH, {
             'started': datetime.datetime.now().isoformat(timespec='seconds'),

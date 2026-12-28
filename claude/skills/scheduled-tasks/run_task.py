@@ -5,10 +5,10 @@ Run one scheduled task now and record what happened, for the daily report.
 `run_queue.py` runs every task that is due this way. Call this directly to test
 a task, to rerun one, or from the crontab entry of a task that has its own.
 
-Task lists are the entries of `~/.config/scheduled-tasks/` whose names start
-with a number, such as `10-website`: links to folders that each hold a
-`tasks.toml`. The SKILL.md next to this file describes that file, and what a
-task gets from and owes to this script.
+Every folder in `~/.config/scheduled-tasks/`, normally a link into a repo, is a
+task, named after the folder. Its `task.toml` holds its defaults, which this
+machine's `config.toml` can override. The SKILL.md next to this file describes
+both, and what a task gets from and owes to this script.
 
 Each run gets a folder in `~/.local/state/scheduled-tasks/runs/` holding
 `run.json` (start, finish, exit code), `output.log` (everything the task
@@ -35,6 +35,7 @@ STATE_DIRECTORY = pathlib.Path(
     os.environ.get('SCHEDULED_TASKS_STATE_DIRECTORY',
                    '~/.local/state/scheduled-tasks')).expanduser()
 RUNS_DIRECTORY = STATE_DIRECTORY / 'runs'
+CONFIG_PATH = CONFIG_DIRECTORY / 'config.toml'
 BEFORE_EACH_TASK = CONFIG_DIRECTORY / 'before-each-task'
 SECONDS_TO_EXIT_AFTER_TERMINATE = 30
 
@@ -48,62 +49,134 @@ SHELL_WRAPPER = ('task=("$@"); . "$HOME/.bashrc"; '
 @dataclasses.dataclass
 class Task:
     """
-    One `[[task]]` entry of a `tasks.toml`.
+    One linked task, with this machine's overrides applied.
     """
     name: str
     script: pathlib.Path
     every_days: int
     time_limit_hours: float
-    own_cron_entry: bool
+    exclude_from_queue: bool
+
+
+def load_config() -> tuple:
+    """
+    Read this machine's `config.toml`, which is optional.
+
+    Returns
+    -------
+    (dict, list of str)
+        The valid settings, with every key present, and a description of each
+        problem found. A setting with a problem is left out.
+    """
+    config = {'order': [], 'tasks': {}, 'expected_reports': []}
+    if not CONFIG_PATH.exists() and not CONFIG_PATH.is_symlink():
+        return config, []
+    try:
+        settings = tomllib.loads(CONFIG_PATH.read_text())
+    except (OSError, ValueError) as error:
+        return config, [f'{CONFIG_PATH} cannot be read, so none of it is used: '
+                        f'{error!r}']
+    problems = []
+    for key, value in settings.items():
+        if key not in config:
+            problems.append(f'{CONFIG_PATH}: unknown setting {key!r}')
+        elif type(value) is not type(config[key]):
+            problems.append(f'{CONFIG_PATH}: {key!r} has the wrong type')
+        else:
+            config[key] = value
+
+    if not all(isinstance(name, str) for name in config['order']):
+        problems.append(f"{CONFIG_PATH}: 'order' must be a list of task names")
+        config['order'] = []
+    repeated = {name for name in config['order'] if config['order'].count(name) > 1}
+    if repeated:
+        problems.append(f"{CONFIG_PATH}: 'order' repeats {', '.join(sorted(repeated))}")
+
+    valid_reports = []
+    for expected in config['expected_reports']:
+        texts = expected.get('texts') if isinstance(expected, dict) else None
+        if (texts and isinstance(texts, list)
+                and set(expected) == {'task', 'reason', 'texts'}
+                and all(isinstance(text, str) and text.strip()
+                        for text in [expected['task'], expected['reason'], *texts])):
+            valid_reports.append(expected)
+        else:
+            problems.append(f"{CONFIG_PATH}: an entry of 'expected_reports' needs a "
+                            f'`task`, a `reason` and a list of `texts`: {expected}')
+    config['expected_reports'] = valid_reports
+    return config, problems
 
 
 def load_tasks() -> tuple:
     """
-    Read every linked task list, in the order their tasks should run.
+    Read every linked task, in the order they should run.
 
     Returns
     -------
     (list of Task, list of str)
-        The tasks, and a description of each problem found. A list or task
-        with a problem is left out, and the others still work.
+        The tasks, and a description of each problem found, including those in
+        `config.toml`. A task with a problem is left out, and the others still
+        work.
     """
+    config, problems = load_config()
     tasks = {}
-    problems = []
-    links = sorted(path for path in CONFIG_DIRECTORY.glob('*')
-                   if re.match(r'\d+-', path.name))
-    if not links:
-        problems.append(f'no task lists are linked in {CONFIG_DIRECTORY}')
-    for link in links:
+    # A broken link may have been a task, so it is reported.
+    folders = sorted(path for path in CONFIG_DIRECTORY.glob('[!.]*')
+                     if path.is_dir() or not path.exists())
+    if not folders:
+        problems.append(f'no tasks are linked in {CONFIG_DIRECTORY}')
+    for link in folders:
+        name = link.name
         try:
             folder = link.resolve(strict=True)
-            entries = tomllib.loads((folder / 'tasks.toml').read_text())['task']
-        except (OSError, KeyError, tomllib.TOMLDecodeError) as error:
-            problems.append(f'the task list {link} cannot be read: {error!r}')
+            settings = tomllib.loads((folder / 'task.toml').read_text())
+            unknown = set(settings) - {'every_days', 'time_limit_hours', 'script'}
+            if unknown:
+                raise ValueError(f'unknown settings in task.toml: {sorted(unknown)}')
+            overrides = config['tasks'].get(name, {})
+            unknown = set(overrides) - {'every_days', 'time_limit_hours',
+                                        'exclude_from_queue'}
+            if unknown:
+                raise ValueError(f'unknown settings in config.toml: {sorted(unknown)}')
+            settings |= overrides
+            task = Task(name=name,
+                        script=folder / settings.get('script', 'run.sh'),
+                        every_days=settings['every_days'],
+                        time_limit_hours=settings.get('time_limit_hours', 1),
+                        exclude_from_queue=settings.get('exclude_from_queue', False))
+            if not re.fullmatch(r'[A-Za-z0-9._-]+', name):
+                raise ValueError('its name may only have letters, digits, ".", "_" '
+                                 'and "-"')
+            if type(task.every_days) is not int or task.every_days < 1:
+                raise ValueError('every_days must be a whole number, at least 1')
+            if type(task.time_limit_hours) not in (int, float) \
+                    or not task.time_limit_hours > 0:
+                raise ValueError('time_limit_hours must be a number above 0')
+            if type(task.exclude_from_queue) is not bool:
+                raise ValueError('exclude_from_queue must be true or false')
+            if not task.script.is_file():
+                raise ValueError(f'{task.script} does not exist')
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            problems.append(f'the task {link} cannot be used: {error!r}')
             continue
-        for entry in entries:
-            try:
-                name = entry.pop('name')
-                task = Task(
-                    name=name,
-                    script=folder / entry.pop('script', f'{name}/run.sh'),
-                    every_days=entry.pop('every_days'),
-                    time_limit_hours=entry.pop('time_limit_hours', 1),
-                    own_cron_entry=entry.pop('own_cron_entry', False))
-                if entry:
-                    raise ValueError(f'unknown settings {list(entry)}')
-                if not re.fullmatch(r'[A-Za-z0-9._-]+', name):
-                    raise ValueError(f'{name!r} is not usable as a file name')
-                if type(task.every_days) is not int or task.every_days < 1:
-                    raise ValueError('every_days must be a whole number, at least 1')
-                if not task.time_limit_hours > 0:
-                    raise ValueError('time_limit_hours must be above 0')
-                if name in tasks:
-                    raise ValueError(f'another list also has a task named {name}')
-            except (KeyError, TypeError, ValueError) as error:
-                problems.append(f'a task in {link}/tasks.toml is invalid: {error!r}')
-                continue
-            tasks[name] = task
-    return list(tasks.values()), problems
+        tasks[name] = task
+
+    linked = {link.name for link in folders}
+    for setting, names in {
+            'order': [name for name in config['order'] if name != '*'],
+            'tasks': config['tasks'],
+            'expected_reports': [expected['task'] for expected
+                                 in config['expected_reports']]}.items():
+        for name in dict.fromkeys(names):
+            if name not in linked:
+                problems.append(f'{CONFIG_PATH}: {setting!r} names {name}, which is '
+                                f'not linked in {CONFIG_DIRECTORY}')
+
+    order = config['order'] if '*' in config['order'] else [*config['order'], '*']
+    unlisted = [name for name in tasks if name not in order]
+    names = [name for entry in order
+             for name in (unlisted if entry == '*' else [entry])]
+    return [tasks[name] for name in dict.fromkeys(names) if name in tasks], problems
 
 
 def past_runs() -> list:
@@ -229,7 +302,7 @@ def main() -> int:
     parser.add_argument('--test', action='store_true',
                         help='keep this run out of the daily report, and do not '
                              'count it as having run the task')
-    parser.add_argument('task', help='name of a task in one of the linked lists')
+    parser.add_argument('task', help='name of a linked task')
     parser.add_argument('arguments', nargs=argparse.REMAINDER,
                         help="passed on to the task's script")
     options = parser.parse_args()

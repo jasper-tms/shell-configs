@@ -20,8 +20,8 @@ or 'attention' (the user must do something). 'ok' means the same as 'report'. A
 run is BROKEN if it exited with an error, was killed, never started, or wrote
 no report.
 
-`~/.config/scheduled-tasks/expected-reports.toml` can make a report that is
-known and accepted quiet; SKILL.md describes it.
+`expected_reports` in `~/.config/scheduled-tasks/config.toml` can make a report
+that is known and accepted quiet; SKILL.md describes it.
 """
 import argparse
 import dataclasses
@@ -39,13 +39,11 @@ import socket
 import ssl
 import sys
 import time
-import tomllib
 
 import run_queue
 import run_task
 
 EMAIL_CONFIGURATION_PATH = run_task.CONFIG_DIRECTORY / '.env.email-configuration'
-EXPECTED_REPORTS_PATH = run_task.CONFIG_DIRECTORY / 'expected-reports.toml'
 LAST_REPORT_PATH = run_task.STATE_DIRECTORY / 'last_daily_report.json'
 # From most to least urgent, which is also their order in the email.
 LEVELS = ['BROKEN', 'ATTENTION', 'REPORT', 'QUIET']
@@ -138,50 +136,33 @@ def entry_for_run(run_directory: pathlib.Path) -> tuple:
     return Entry('BROKEN', run['task'], problem, '\n\n'.join(parts)), True
 
 
-def quiet_expected(entries: list) -> list:
+def quiet_expected(entries: list) -> None:
     """
-    Make the reports that `EXPECTED_REPORTS_PATH` expects quiet.
+    Make the reports that `config.toml` expects quiet.
 
     An expected report contains every one of its `texts`, word for word. A
     BROKEN run is never made quiet.
-
-    Returns
-    -------
-    list of Entry
-        One BROKEN entry if the file cannot be used, otherwise empty.
     """
-    if not EXPECTED_REPORTS_PATH.exists():
-        return []
-    try:
-        expected_reports = [
-            (expected['task'], expected['reason'], expected['texts'])
-            for expected in tomllib.loads(EXPECTED_REPORTS_PATH.read_text())['expected']]
-        for _, _, texts in expected_reports:
-            if not (isinstance(texts, list) and texts
-                    and all(isinstance(text, str) and text.strip() for text in texts)):
-                raise ValueError('`texts` must be a list of non-empty strings')
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        return [Entry('BROKEN', 'daily-report',
-                      f'{EXPECTED_REPORTS_PATH} cannot be used, so it silenced '
-                      'nothing', repr(error))]
+    # Problems in the file are described by `missing_run_entries()`.
+    expected_reports = run_task.load_config()[0]['expected_reports']
     for entry in entries:
-        for task, reason, texts in expected_reports:
-            if (entry.task == task and entry.level in ('ATTENTION', 'REPORT')
+        for expected in expected_reports:
+            if (entry.task == expected['task']
+                    and entry.level in ('ATTENTION', 'REPORT')
                     and all(text.strip() in f'{entry.headline}\n{entry.body}'
-                            for text in texts)):
+                            for text in expected['texts'])):
                 entry.level = 'QUIET'
-                entry.headline += f' (expected: {reason})'
+                entry.headline += f" (expected: {expected['reason']})"
                 break
-    return []
 
 
 def missing_run_entries(now: datetime.datetime) -> list:
     """
-    Describe the tasks that are due but have not started, and the task lists
-    that cannot be read.
+    Describe the tasks that are due but have not started, and the tasks and
+    settings that cannot be used.
     """
     tasks, problems = run_task.load_tasks()
-    entries = [Entry('BROKEN', 'task lists', problem) for problem in problems]
+    entries = [Entry('BROKEN', 'configuration', problem) for problem in problems]
     runs = run_task.past_runs()
 
     # Tasks still waiting in a running queue are not missing.
@@ -208,7 +189,7 @@ def missing_run_entries(now: datetime.datetime) -> list:
                    default=None)
         since = f'last started {last:%a %d %b %H:%M}' if last else 'never started'
         cause = (f'it has its own crontab entry, which must run it at least every '
-                 f'{task.every_days} day(s)' if task.own_cron_entry else
+                 f'{task.every_days} day(s)' if task.exclude_from_queue else
                  f'the crontab must call run_queue.py at least once a day; '
                  f'its log is {run_task.STATE_DIRECTORY}/queue.log')
         entries.append(Entry(
@@ -317,7 +298,7 @@ def main() -> None:
         entries.append(Entry('BROKEN', 'daily-report', 'could not check for missed '
                              'runs', repr(error)))
 
-    entries += quiet_expected(entries)
+    quiet_expected(entries)
     subject, body = compose(entries, start, end)
     if options.preview:
         print(f'Subject: {subject}\n\n{body}')

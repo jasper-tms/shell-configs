@@ -1,0 +1,34 @@
+# This machine's settings for scheduled tasks. All of them are optional. The
+# format is described in the scheduled-tasks skill
+# (https://github.com/jasper-tms/shell-configs/tree/main/claude/skills/scheduled-tasks).
+
+# The order in which the queue runs the tasks. '*' stands for every task that is
+# not listed, in alphabetical order. Without it, they come last.
+order = [
+    '<first task>',
+    '<second task>',
+    '*',
+    '<slow task>',
+]
+
+# Overrides of a task's own defaults
+[tasks.'<task>']
+every_days = 7
+time_limit_hours = 2
+
+[tasks.'<task that the crontab starts, not the queue>']
+exclude_from_queue = true
+
+# A report that the daily email keeps quiet for now.
+# Remove this once <the failure is over>.
+[[expected_reports]]
+task = '<task>'
+reason = '<why this failure is accepted for now>'
+# All of these must be in the report, word for word. Include something that
+# changes when anything else goes wrong, such as the number of failures.
+texts = [
+    '<part of the headline>',
+    '''
+<lines of the report,
+exactly as they appear>''',
+]
