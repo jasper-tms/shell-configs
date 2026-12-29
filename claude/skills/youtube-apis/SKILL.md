@@ -7,13 +7,14 @@ description: Load when using the YouTube or YouTube Music APIs, or when a YouTub
 
 ## Two ways in
 
-- YouTube Data API v3 with an API key: public data only. Private and
-  auto-generated playlists (Liked videos `LL`, Watch later `WL`, YouTube
-  Music's Liked songs `LM`) return errors. OAuth sign-in would unlock `LL` but
-  never `LM`.
-- YouTube Music's internal API, signed in with browser cookies: anything the
-  signed-in music.youtube.com website shows, including `LM`. Undocumented, so
-  its response layout can change without notice.
+- `youtube_data_api.py`: the official YouTube Data API v3, with an API key:
+  public data only. Private and auto-generated playlists (Liked videos `LL`,
+  Watch later `WL`, YouTube Music's Liked songs `LM`) return errors. OAuth
+  sign-in would unlock `LL` but never `LM`.
+- `youtube_music_api.py`: YouTube's internal API, signed in with Jasper's
+  browser cookie (no API key), for private data and for making changes. Reaches
+  anything the signed-in music.youtube.com website shows, including `LM`.
+  Undocumented, so its response layout can change without notice.
 
 ## Calling the Data API: use `youtube_data_api.py`
 
@@ -121,8 +122,28 @@ gcloud services api-keys create --project=<project> \
 
 ## YouTube Music's internal API
 
-Working implementation in bash with curl and jq: the Liked songs part of
-`~/repos/jasper-tms/records/backup_youtube/backup_youtube.sh`.
+Use `youtube_music_api.py` in this skill's folder: it loads the cookie itself,
+never prints it, and stops with an error when the cookie has expired. When you
+work out how to do something new, add it there as a function.
+
+```bash
+music=~/.claude/skills/youtube-apis/youtube_music_api.py
+python3 $music liked-songs
+python3 $music subscribed-channels
+python3 $music subscribed-artists
+python3 $music artist-channel UC...     # the channel its subscription is on
+python3 $music video-state <video ID>   # like status and playability
+# These two change Jasper's account, so only run them when asked to:
+python3 $music like <video ID>
+YOUTUBE_ACCOUNT=jasper.s.phelps@gmail.com python3 $music \
+    add-to-playlist PL... <video ID> --before <video ID>
+# The playlist with the entry IDs that edits need
+YOUTUBE_ACCOUNT=jasper.s.phelps@gmail.com python3 $music playlist-entries PL...
+```
+
+In Python, `youtube_music_api.request(endpoint, body)` makes any other call;
+`browse_pages()` and `find_renderers()` help read the responses. How it works,
+for extending or repairing it:
 
 - Request: `POST https://music.youtube.com/youtubei/v1/browse?alt=json` with
   body `{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":
