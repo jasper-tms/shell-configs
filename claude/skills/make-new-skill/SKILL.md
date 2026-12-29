@@ -14,6 +14,10 @@ project-specific skills, or in
 the shell-configs directory and the global home folder are both named
 `skills`.)
 
+The global home folder is the agent-agnostic `~/.agents/skills/`, and
+`~/.claude/skills` is a symlink to it. Individual repos and orgs still use
+`.claude/skills`.
+
 ## When to act
 
 Create a skill in two situations:
@@ -36,11 +40,11 @@ Before creating a new skill, you must do two things:
      respectively.
    - General purpose, machine-independent information? Use
      `~/repos/jasper-tms/shell-configs/claude/skills/`.
-   - Machine-specific information? Put the skill in `~/.claude/skills/`
+   - Machine-specific information? Put the skill in `~/.agents/skills/`
      directly, instead of putting the skill in a repo and then symlinking it
-     into this machine's `~/.claude/skills/`.
+     into this machine's `~/.agents/skills/`.
 2. Check whether an existing skill already covers the topic by searching
-   `~/.claude/skills/` and any `agent-skills` folders in relevant repos and org
+   `~/.agents/skills/` and any `agent-skills` folders in relevant repos and org
    folders. If one or more exist, talk with the user about whether to extend an
    existing skill instead of creating a new one.
 
@@ -78,14 +82,14 @@ sections) applies to every new skill.
    of a new section, and even then, rarely.
 4. Symlink to a Claude-auto-loading folder:
    - After you make a skill in `jasper-tms/shell-configs`, symlink it into
-     `~/.claude/skills/` so it becomes visible to _all_ future agents.
+     `~/.agents/skills/` so it becomes visible to _all_ future agents.
    - After you make an org or repo skill, make sure that
      `~/repos/<org>{/<repo>}/.claude/skills -> ../agent-skills` already exists
      and create it if it doesn't, so that the new skill becomes visible to all
      future agents _working in that org or repo_ (which will auto-discover that
      folder).
    - Nothing should need to be done for machine-specific skills since you were
-     supposed to make them directly in the auto-discovered `~/.claude/skills/`.
+     supposed to make them directly in the auto-discovered `~/.agents/skills/`.
 
 ## Test and iterate
 
@@ -157,13 +161,13 @@ skill, `test-skill-descriptions`. Read its `SKILL.md` directly (not using the
 Skill tool) using:
 
 ```bash
-cat "$(dirname "$(readlink -f ~/.claude/skills/make-new-skill)")/test-skill-descriptions/SKILL.md"
+cat "$(dirname "$(readlink -f ~/.agents/skills/make-new-skill)")/test-skill-descriptions/SKILL.md"
 ```
 
 ## Finalize
 
 Add the new skill to the machine's skill lookup table
-`~/.claude/skills/_SKILL_LISTING.md` (under the heading for the folder where
+`~/.agents/skills/_SKILL_LISTING.md` (under the heading for the folder where
 its files really live), if that file exists.
 
 Write a git commit script that adds and commits the new skill file(s),

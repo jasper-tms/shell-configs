@@ -19,14 +19,14 @@ one given wins):
 Use as a module:
 
     import sys, os
-    sys.path.insert(0, os.path.expanduser('~/.claude/skills/youtube-apis'))
+    sys.path.insert(0, os.path.expanduser('~/.agents/skills/youtube-apis'))
     import youtube_data_api
     youtube_data_api.account = 'jasper.s.phelps@gmail.com'
     channel = youtube_data_api.get_channel(handle='@SomeHandle')
 
 or from the command line (prints JSON; run with --help for help):
 
-    python3 ~/.claude/skills/youtube-apis/youtube_data_api.py \\
+    python3 ~/.agents/skills/youtube-apis/youtube_data_api.py \\
         --account jasper.s.phelps@gmail.com uploads UC...
 
 Only the Python standard library is used.

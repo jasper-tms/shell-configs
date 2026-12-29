@@ -160,5 +160,5 @@ same real directory, so resolve this skill's own base directory to its real
 path (following the symlink) and read the sibling file:
 
 ```bash
-cat "$(dirname "$(readlink -f ~/.claude/skills/sharpen-docs)")/test-skill-descriptions/SKILL.md"
+cat "$(dirname "$(readlink -f ~/.agents/skills/sharpen-docs)")/test-skill-descriptions/SKILL.md"
 ```

@@ -9,18 +9,18 @@ default to agents working in `<location>` or its subdirectories. Tell the user
 if a skill is not available that looks like it should be based on this list.
 
 ## ~/repos/jasper-tms/shell-configs/claude/skills/
-All individually linked into the global `~/.claude/skills` unless noted.
+All individually linked into the global `~/.agents/skills` unless noted.
 
 - accurate-video-frame-indexing
 - find-missing-skills
-- google-sheet-backed-web-form (not symlinked into `~/.claude/skills`)
+- google-sheet-backed-web-form (not symlinked into `~/.agents/skills`)
 - make-new-skill
 - reading-pdfs
 - remote-claude-sessions
 - using-uv
 - virtualenvwrapper-setup
 
-## ~/.claude/skills/
+## ~/.agents/skills/
 Machine-specific skills _would_ live here; currently none, instead there are
 only symlinked skills in this folder.
 

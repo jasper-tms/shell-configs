@@ -1,6 +1,6 @@
 ---
 name: tidy-repos-and-skills
-description: Load when asked to tidy repos and skills, or when an agent-skills INDEX.md or ~/.claude/skills/_SKILL_LISTING.md looks stale or wrong, or when asked to regenerate a skill folder's index.
+description: Load when asked to tidy repos and skills, or when an agent-skills INDEX.md or ~/.agents/skills/_SKILL_LISTING.md looks stale or wrong, or when asked to regenerate a skill folder's index.
 ---
 
 # Tidy repos and skills
@@ -9,7 +9,7 @@ A tidying pulls every repo under `~/repos` and brings two kinds of skill index
 back in sync with the actual `SKILL.md` files on disk:
 
 - a per-folder `INDEX.md` in each version-controlled agent-skills folder, and
-- the single global `~/.claude/skills/_SKILL_LISTING.md` (names + locations).
+- the single global `~/.agents/skills/_SKILL_LISTING.md` (names + locations).
 
 It then runs whatever extra tasks this particular machine defines (see
 "Machine-specific instructions").
@@ -60,7 +60,7 @@ The exception is a folder inside a linked git worktree (e.g. a
 just a branch copy of the main checkout's, so it is always skipped - not
 regenerated, not given a listing section.
 
-`~/.claude/skills/` itself is always left **without** an `INDEX.md`: it is a
+`~/.agents/skills/` itself is always left **without** an `INDEX.md`: it is a
 symlink farm plus unversioned third-party skills, not in any repo. The machine
 instructions may name further folders that contain `SKILL.md` files but are
 deliberately left unindexed (e.g. an app's own runtime skills).
@@ -109,7 +109,7 @@ The Agent Skills spec makes both `name:` and `description:` mandatory, and
 requires each skill's `name:` to match its parent directory name. This skill
 ships `validate_skill_frontmatter.py`, which enforces all three across every
 skill the global listing knows about, reading the folder set straight from
-`~/.claude/skills/_SKILL_LISTING.md`. Like `build_index.py`, it sits next to
+`~/.agents/skills/_SKILL_LISTING.md`. Like `build_index.py`, it sits next to
 this `SKILL.md`. Run it and route any output into the summary's **Needs
 attention**:
 
@@ -117,7 +117,7 @@ attention**:
 python3 <this skill's directory>/validate_skill_frontmatter.py
 ```
 
-It checks `~/.claude/skills/_SKILL_LISTING.md` by default; pass a different
+It checks `~/.agents/skills/_SKILL_LISTING.md` by default; pass a different
 listing path as an argument to check another. It prints one problem per line
 (or `all listed skills valid`) and exits nonzero when any listed skill is
 invalid.
@@ -213,11 +213,11 @@ changed.
 
 ### 3. Reconcile the global _SKILL_LISTING.md
 
-`~/.claude/skills/_SKILL_LISTING.md` (usually a symlink into a
-machine-specific repo; commit edits to its real file there) lists every
-skill by **name** under its real-folder heading, plus symlink/consumer notes.
-It carries names and locations only - no descriptions (those live in the
-`INDEX.md` files). This step needs judgment:
+`~/.agents/skills/_SKILL_LISTING.md` (usually a symlink into a machine-specific
+repo; commit edits to its real file there) lists every skill by **name** under
+its real-folder heading, plus symlink/consumer notes. It carries names and
+locations only - no descriptions (those live in the `INDEX.md` files). This
+step needs judgment:
 
 - Every folder that has an `INDEX.md` (i.e. every indexed folder, so not one
   inside a linked worktree) should have a section in the listing. If one is
@@ -230,7 +230,7 @@ It carries names and locations only - no descriptions (those live in the
   `.git/info/exclude`), matching `build_index.py`, so private skills never leak
   into the listing.
 - Preserve the file's structure and its per-skill annotations (e.g.
-  `(NOT symlinked into ~/.claude/skills)`); only add/remove skill lines (and,
+  `(NOT symlinked into ~/.agents/skills)`); only add/remove skill lines (and,
   when a section is genuinely missing, whole sections), don't reflow existing
   prose.
 

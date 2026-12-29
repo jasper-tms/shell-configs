@@ -1,7 +1,7 @@
 # How to make `_SKILL_LISTING.md`
 
 1. Before proceeding, confirm with the user that they want you to help them
-   make the file `~/.claude/skills/_SKILL_LISTING.md` listing all known skill
+   make the file `~/.agents/skills/_SKILL_LISTING.md` listing all known skill
    files on the computer and where they're symlinked to for agents to see.
 2. Read this skill folder's `_SKILL_LISTING_example.md` for an example.
 3. Search for skill directories on this machine. Adapt the examples below to
@@ -11,7 +11,7 @@
    sensible candidate folders using `ls`/globs.
 
    ```bash
-   ls -d ~/.claude/skills/*/ 2>/dev/null                    # global skills (often symlinks)
+   ls -d ~/.agents/skills/*/ 2>/dev/null                    # global skills (often symlinks)
    ls -d ~/repos/*/*skills ~/repos/*/*/*skills 2>/dev/null  # org / repo skills
    ls -d ~/Dropbox/*/*/agent-skills 2>/dev/null             # other trees worth checking
    ```

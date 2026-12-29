@@ -85,7 +85,7 @@ missing:
    work:
 
    ```bash
-   ~/.claude/skills/work-autonomously-on-issue/post-comment.py <issue-url> --save-snapshot <snapshot-file>
+   ~/.agents/skills/work-autonomously-on-issue/post-comment.py <issue-url> --save-snapshot <snapshot-file>
    ```
 
    Then read the issue with all comments and their authors' associations:
@@ -148,7 +148,7 @@ missing:
    claude-failed` instead if you could not finish):
 
    ```bash
-   ~/.claude/skills/work-autonomously-on-issue/post-comment.py <issue-url> <message-file> --snapshot <snapshot-file> --session-id <session ID>
+   ~/.agents/skills/work-autonomously-on-issue/post-comment.py <issue-url> <message-file> --snapshot <snapshot-file> --session-id <session ID>
    ```
 
    The script first compares the thread with your snapshot. If anything

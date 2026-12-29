@@ -6,7 +6,7 @@ description: Launch, verify, and drive Claude Code Remote Control sessions runni
 ## Launching a new session
 
 Run
-`~/.claude/skills/remote-claude-sessions/launch-new-claude-remote-control.sh`
+`~/.agents/skills/remote-claude-sessions/launch-new-claude-remote-control.sh`
 via the Bash tool. The script:
 
 - Auto-numbers the session: screen `claude-N`, RC display name
@@ -39,8 +39,8 @@ Agents should call the launch script directly so the default stays
 ```
 new-remote-claude                      # current folder
 new-remote-claude ~/repos/scoreTec/tasks "their prompt"
-~/.claude/skills/remote-claude-sessions/launch-new-claude-remote-control.sh "their prompt"
-CLAUDE_WORK_DIR=/path/to/project ~/.claude/skills/remote-claude-sessions/launch-new-claude-remote-control.sh
+~/.agents/skills/remote-claude-sessions/launch-new-claude-remote-control.sh "their prompt"
+CLAUDE_WORK_DIR=/path/to/project ~/.agents/skills/remote-claude-sessions/launch-new-claude-remote-control.sh
 ```
 
 To continue an earlier conversation instead of starting fresh, pass
@@ -53,7 +53,7 @@ to choose the working directory whose latest conversation to continue (the
 script has more options; see `--help`):
 
 ```
-~/.claude/skills/remote-claude-sessions/launch-new-claude-remote-control.sh -d ~/repos/scoreTec --continue
+~/.agents/skills/remote-claude-sessions/launch-new-claude-remote-control.sh -d ~/repos/scoreTec --continue
 ```
 
 To know a session's id up front (e.g. to `--resume` it later), pass

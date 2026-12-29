@@ -1,7 +1,7 @@
-Scores not run: this skill is intentionally left unregistered (not
-symlinked into `~/.claude/skills/`) because it is niche, so subagents do
-not discover it. These prompts are ground truth for validating the
-description if it is ever registered.
+Scores not run: this skill is intentionally left unregistered (not symlinked
+into `~/.agents/skills/`) because it is niche, so subagents do not discover it.
+These prompts are ground truth for validating the description if it is ever
+registered.
 
 ## Should trigger
 1. "When I move my mouse over my terminal window, weird text like `[<35;60;12M` keeps getting typed into the prompt. How do I fix it?"

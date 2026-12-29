@@ -32,7 +32,7 @@ VIRTUAL_ENV=~/.virtualenvs/<name> uv pip install <packages>
 VIRTUAL_ENV=~/.virtualenvs/<name> uv pip install -e ~/repos/<org>/<repo>
 
 # 3. Install the pip shim, so a bare `pip` can never misfire
-cp ~/.claude/skills/using-uv/scripts/uv-venv-pip-shim \
+cp ~/.agents/skills/using-uv/scripts/uv-venv-pip-shim \
    ~/.virtualenvs/<name>/bin/pip
 chmod +x ~/.virtualenvs/<name>/bin/pip
 ln -sf pip ~/.virtualenvs/<name>/bin/pip3

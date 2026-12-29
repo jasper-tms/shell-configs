@@ -39,7 +39,27 @@ elif ! grep -Fxq "$REF_LINE" "$GLOBAL_CLAUDE_MD"; then
     echo "prepended reference to $SCRIPT_DIR/CLAUDE.md in $GLOBAL_CLAUDE_MD"
 fi
 
-# Offer to link this repo's skills into the global claude skills folder. Some
+# Keep the global skills in the agent-agnostic ~/.agents/skills, and make Claude's
+# own skills folder a symlink to it. An existing real folder is moved over, but
+# only if there is nothing at the destination yet. (Skipped when
+# $CLAUDE_CONFIG_DIR is set, since that config may be one of several.)
+if [ -z "$CLAUDE_CONFIG_DIR" ] && [ ! -L "$CLAUDE_DIR/skills" ]; then
+    AGENTS_DIR="${CLAUDE_HOME:-$HOME}/.agents"
+    if [ -e "$CLAUDE_DIR/skills" ] && [ -e "$AGENTS_DIR/skills" ]; then
+        echo "WARNING: $CLAUDE_DIR/skills and $AGENTS_DIR/skills both exist;" \
+             "merge them by hand, then symlink the first to the second" >&2
+    else
+        mkdir -p "$AGENTS_DIR"
+        if [ -e "$CLAUDE_DIR/skills" ]; then
+            mv "$CLAUDE_DIR/skills" "$AGENTS_DIR/skills"
+        else
+            mkdir -p "$AGENTS_DIR/skills"
+        fi
+        ln -snvf ../.agents/skills "$CLAUDE_DIR/skills"
+    fi
+fi
+
+# Offer to link this repo's skills into the global skills folder. Some
 # skills here are only relevant on some machines (work vs personal), so this
 # prompts for which ones to install rather than linking them all. Passing
 # $SCRIPT_DIR keeps the search to this repo's claude/skills folder. (Called by

@@ -18,7 +18,7 @@ separate parts:
   belongs to, usually in its `scheduled-tasks/` folder. That folder has nothing
   about the tasks outside their own folders.
 - A machine runs the tasks that are linked, one by one, in
-  `~/.config/scheduled-tasks/`, like skills in `~/.claude/skills/`. There,
+  `~/.config/scheduled-tasks/`, like skills in `~/.agents/skills/`. There,
   every folder is a task, and every file is the machine's own configuration.
   Its `config.toml` can set the order of the tasks and override their defaults.
   Its crontab has the two cron entries.

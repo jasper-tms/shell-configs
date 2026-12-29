@@ -14,7 +14,7 @@ Usage
 -----
     validate_skill_frontmatter.py [LISTING]
 
-LISTING defaults to `~/.claude/skills/_SKILL_LISTING.md`. Problems are printed
+LISTING defaults to `~/.agents/skills/_SKILL_LISTING.md`. Problems are printed
 one per line (or `all listed skills valid` when there are none), and the
 exit status is 1 when any problem is found, else 0.
 
@@ -27,7 +27,7 @@ from pathlib import Path
 
 from build_index import read_frontmatter  # reuse the same frontmatter parser
 
-DEFAULT_LISTING = Path('~/.claude/skills/_SKILL_LISTING.md').expanduser()
+DEFAULT_LISTING = Path('~/.agents/skills/_SKILL_LISTING.md').expanduser()
 
 
 def listed_skill_pairs(listing: Path) -> list[tuple[Path, str]]:

@@ -1,10 +1,10 @@
 ---
 name: find-missing-skills
-description: Immediately load this skill when asked to load or edit a skill whose name or description is not in your available-skills list – it most likely exists and `~/.claude/skills/_SKILL_LISTING.md` can tell you where it is. Also load when asked questions like "Do we have a skill that covers X?" or on any mention of "skill listing".
+description: Immediately load this skill when asked to load or edit a skill whose name or description is not in your available-skills list – it most likely exists and `~/.agents/skills/_SKILL_LISTING.md` can tell you where it is. Also load when asked questions like "Do we have a skill that covers X?" or on any mention of "skill listing".
 ---
 
 There is a listing of all skills on this machine (that the user knows about) in
-the file `~/.claude/skills/_SKILL_LISTING.md` (which may be a real file or a
+the file `~/.agents/skills/_SKILL_LISTING.md` (which may be a real file or a
 symlink to a git-tracked file). If it lists the requested skill, read the
 `<skill-name>/SKILL.md` file directly (the Skill tool won't work on a skill
 that isn't in your registry), report the absolute path to the user, and say

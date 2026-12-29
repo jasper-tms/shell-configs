@@ -28,7 +28,7 @@ Every call must name the Google account whose key to use: `--account <email>`
 error. The only key so far is jasper.s.phelps@gmail.com's.
 
 ```bash
-api=~/.claude/skills/youtube-apis/youtube_data_api.py
+api=~/.agents/skills/youtube-apis/youtube_data_api.py
 export YOUTUBE_ACCOUNT=jasper.s.phelps@gmail.com
 python3 $api check-key                  # works? (shows only the last 4 chars)
 python3 $api channel @SomeHandle        # or a UC... channel ID
@@ -48,7 +48,7 @@ python3 $api request <resource> part=snippet id=... [--all-pages]  # anything
   per 50 items. To scan a whole channel, use `uploads` (all public videos, with
   full descriptions) and filter locally, not repeated searches.
 - In Python: `sys.path.insert(0, os.path.expanduser(
-  '~/.claude/skills/youtube-apis'))`, `import youtube_data_api`, set
+  '~/.agents/skills/youtube-apis'))`, `import youtube_data_api`, set
   `youtube_data_api.account`, then `youtube_data_api.channel_uploads(
   handle='@...')`, `.get_videos([...])`, `.search(...)`, `.request('resource',
   part=...)`, and so on.
@@ -127,7 +127,7 @@ never prints it, and stops with an error when the cookie has expired. When you
 work out how to do something new, add it there as a function.
 
 ```bash
-music=~/.claude/skills/youtube-apis/youtube_music_api.py
+music=~/.agents/skills/youtube-apis/youtube_music_api.py
 python3 $music liked-songs
 python3 $music subscribed-channels
 python3 $music subscribed-artists

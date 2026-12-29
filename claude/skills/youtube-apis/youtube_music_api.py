@@ -13,13 +13,13 @@ included in error messages.
 Use as a module:
 
     import sys, os
-    sys.path.insert(0, os.path.expanduser('~/.claude/skills/youtube-apis'))
+    sys.path.insert(0, os.path.expanduser('~/.agents/skills/youtube-apis'))
     import youtube_music_api
     songs = youtube_music_api.liked_songs()
 
 or from the command line (prints JSON; run with --help for help):
 
-    python3 ~/.claude/skills/youtube-apis/youtube_music_api.py liked-songs
+    python3 ~/.agents/skills/youtube-apis/youtube_music_api.py liked-songs
 
 `add_to_playlist()` and `like_song()` change Jasper's account: only use them
 when he asked for that change.
