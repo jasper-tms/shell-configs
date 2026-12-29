@@ -5,16 +5,21 @@ description: Load when using the YouTube or YouTube Music APIs, or when a YouTub
 
 # YouTube APIs
 
-## Two ways in
+## Three ways in
 
 - `youtube_data_api.py`: the official YouTube Data API v3, with an API key:
   public data only. Private and auto-generated playlists (Liked videos `LL`,
-  Watch later `WL`, YouTube Music's Liked songs `LM`) return errors. OAuth
-  sign-in would unlock `LL` but never `LM`.
-- `youtube_music_api.py`: YouTube's internal API, signed in with Jasper's
+  Watch later `WL`, YouTube Music's Liked songs `LM`) return errors.
+- `youtube_oauth_api.py`: the same official API, with the user's OAuth approval
+  to read private data. Cannot change anything. Unlocks `LL` but never `LM`.
+- `youtube_music_api.py`: YouTube's internal API, signed in with the user's
   browser cookie (no API key), for private data and for making changes. Reaches
   anything the signed-in music.youtube.com website shows, including `LM`.
   Undocumented, so its response layout can change without notice.
+
+This skill is public, so keep it free of personal details. If the user is
+Jasper, his accounts, Google Cloud project and credential locations are in
+`~/repos/jasper-tms/records/backup_youtube/README.md`.
 
 ## Calling the Data API: use `youtube_data_api.py`
 
@@ -25,11 +30,11 @@ itself and never prints it. Standard library only, so plain `python3` runs it.
 Every call must name the Google account whose key to use: `--account <email>`
 (before the command), `YOUTUBE_ACCOUNT=<email>` in the environment, or
 `youtube_data_api.account = '<email>'` in Python. With none, it stops with an
-error. The only key so far is jasper.s.phelps@gmail.com's.
+error.
 
 ```bash
 api=~/.agents/skills/youtube-apis/youtube_data_api.py
-export YOUTUBE_ACCOUNT=jasper.s.phelps@gmail.com
+export YOUTUBE_ACCOUNT=someone@example.com
 python3 $api check-key                  # works? (shows only the last 4 chars)
 python3 $api channel @SomeHandle        # or a UC... channel ID
 python3 $api uploads UC... | jq -r '.[] | [.contentDetails.videoPublishedAt,
@@ -53,42 +58,68 @@ python3 $api request <resource> part=snippet id=... [--all-pages]  # anything
   handle='@...')`, `.get_videos([...])`, `.search(...)`, `.request('resource',
   part=...)`, and so on.
 - The Data API cannot read anyone's watch history, even with OAuth (removed in
-  2016). For that, use a Google Takeout export: the records repo keeps them in
-  `google_takeout/`.
+  2016). For that, use a Google Takeout export.
+
+## Reading private data: use `youtube_oauth_api.py`
+
+```bash
+oauth=~/.agents/skills/youtube-apis/youtube_oauth_api.py
+export YOUTUBE_ACCOUNT=someone@example.com
+python3 $oauth check             # which channel the saved approval is for
+python3 $oauth subscriptions     # every subscription and exactly when it began
+```
+
+In Python, `youtube_oauth_api.request(resource, ...)` and `.paged_items(...)`
+make any other read request, usually with `mine='true'`.
+
+First-time setup, which the user does in the Google Cloud console, in a project
+with the YouTube Data API v3 enabled:
+
+1. Under Google Auth Platform, fill in Branding (each project has one OAuth
+   app; publishing it needs public home page, privacy policy and terms links),
+   then under Audience click Publish app. Approvals of an app left in testing
+   expire after 7 days. Verification isn't needed for personal use; it only
+   means Google shows a warning during approval.
+2. Under Clients, create a client of type Desktop app, and save its downloaded
+   JSON file as `~/.config/google-oauth/client_secret.json`.
+3. Run `python3 $oauth authorize` and approve in the browser. For a computer
+   with no browser, copy the approval file there afterwards.
+
+- Each script asks for its own permission (`SCOPE`), and each approval is saved
+  in its own file, named after the permission, in `~/.config/google-oauth/`.
+  Agents should be denied access to that folder, so the user runs `authorize`
+  and copies approval files.
+- `invalid_grant` means the approval was revoked or expired: ask the user to
+  run `authorize` again and replace any copies on other computers.
+- For making changes, or for reading Gmail or Drive, use a separate approval
+  and a separate OAuth client, and keep them off computers that don't need
+  them. Any program that can read an approval file can use it without asking
+  again.
 
 ## Where the credentials live
 
-Never read or print credential files (deny rules block `.env` anyway). Let
-scripts load them, and ask Jasper to paste new values in.
+Never read or print credential files. Let scripts load them, and ask the user
+to paste new values in. When a script passes a secret to a command such as
+`curl`, send it through a file descriptor, like `-H @<(printf 'Cookie: %s\n'
+"$cookie")`, because command arguments show up in process lists.
 
 - Data API keys, one per Google account, as environment variables named
-  `YOUTUBE_API_KEY_<account>`, set wherever Jasper sets environment variables;
-  read only from the environment, never from a file (a session started before a
-  key was added won't see it until restarted). `<account>` is the email address
-  with `@` written as `_at_` and every other character that is not a letter,
-  digit or underscore written as `_` (shell names cannot hold `@` or `.`), so
-  jasper.s.phelps@gmail.com's key is
-  `YOUTUBE_API_KEY_jasper_s_phelps_at_gmail_com`. Read by
-  `youtube_data_api.py`, by the records repo's `backup_youtube.sh` (account set
-  at its top) and by movim/youtube-sports-video-channels. New code should read
-  the environment variable the same way and name its account explicitly.
-- movim/youtube-sports-video-channels reads the same variable: its account is
-  `YOUTUBE_ACCOUNT` in `yt_channels/api.py`. Test it with `python
-  scripts/check_credentials.py`, which never prints the key;
-  `--show-key-suffix` prints its first and last 4 characters.
-- YouTube Music cookie: records repo, `backup_youtube/.env`, as
-  `YOUTUBE_MUSIC_COOKIE="<cookie header value>"`.
+  `YOUTUBE_API_KEY_<account>`, read only from the environment, never from a
+  file (a session started before a key was added won't see it until restarted).
+  `<account>` is the email address with `@` written as `_at_` and every other
+  character that is not a letter, digit or underscore written as `_` (shell
+  names cannot hold `@` or `.`), so someone@example.com's key is
+  `YOUTUBE_API_KEY_someone_at_example_com`. New code should read the
+  environment variable the same way and name its account explicitly.
+- YouTube Music cookie: `YOUTUBE_MUSIC_COOKIE="<cookie header value>"`, in the
+  environment or in the file named by `YOUTUBE_MUSIC_COOKIE_FILE`.
 
 ## The Data API key
 
-- Google Cloud project `jasper-phelps` (Jasper's personal project, under
-  jasper.s.phelps@gmail.com), key named "YouTube Data API v3 key". Its string
-  is re-viewable any time with SHOW KEY at
-  https://console.cloud.google.com/apis/credentials?project=jasper-phelps
-- It sits in the personal project, not the company `movim-ai` one, because
-  YouTube quota (10,000 units/day) is per project and scraping flags should
-  land on a sandbox. If teammates ever need to manage it, move it: create a key
-  in the new project, enable the API there, swap the copies listed above.
+- A key's string is re-viewable any time with SHOW KEY at
+  https://console.cloud.google.com/apis/credentials (pick its project).
+- YouTube quota (10,000 units/day) is per project, so a personal or sandbox
+  project keeps scraping away from a company's main project.
 - Google Cloud API keys do not expire (unless an expiry was set at creation,
   which gives a distinct "API key expired" error). A key dies only when someone
   clicks Regenerate key or its project is deleted. Deletion kills the key
@@ -102,16 +133,16 @@ scripts load them, and ask Jasper to paste new values in.
 - To check which key a copy holds without exposing it, compare its last 4
   characters with SHOW KEY on the console.
 
-gcloud equivalents (on a headless machine, Jasper must first run
+gcloud equivalents (on a headless machine, the user must first run
 `gcloud auth login --no-launch-browser`):
 
 ```bash
 # List keys (does not print key strings)
-gcloud services api-keys list --project=jasper-phelps \
+gcloud services api-keys list --project=<project> \
     --format='table(displayName,uid,createTime)'
-gcloud services api-keys describe <uid> --project=jasper-phelps
-# Prints the key string: tell Jasper to run this, don't run it yourself
-gcloud services api-keys get-key-string <uid> --project=jasper-phelps
+gcloud services api-keys describe <uid> --project=<project>
+# Prints the key string: tell the user to run this, don't run it yourself
+gcloud services api-keys get-key-string <uid> --project=<project>
 
 # A new key in a new project
 gcloud services enable youtube.googleapis.com --project=<project>
@@ -133,12 +164,12 @@ python3 $music subscribed-channels
 python3 $music subscribed-artists
 python3 $music artist-channel UC...     # the channel its subscription is on
 python3 $music video-state <video ID>   # like status and playability
-# These two change Jasper's account, so only run them when asked to:
+# These two change the user's account, so only run them when asked to:
 python3 $music like <video ID>
-YOUTUBE_ACCOUNT=jasper.s.phelps@gmail.com python3 $music \
+YOUTUBE_ACCOUNT=someone@example.com python3 $music \
     add-to-playlist PL... <video ID> --before <video ID>
 # The playlist with the entry IDs that edits need
-YOUTUBE_ACCOUNT=jasper.s.phelps@gmail.com python3 $music playlist-entries PL...
+YOUTUBE_ACCOUNT=someone@example.com python3 $music playlist-entries PL...
 ```
 
 In Python, `youtube_music_api.request(endpoint, body)` makes any other call;
@@ -186,7 +217,7 @@ for extending or repairing it:
   different channel IDs in the two lists: browse the artist's channel ID and
   read `subscribeButtonRenderer.channelId` for the channel in the other list.
   `logged_in` appears twice in `FEchannels`.
-- Editing a playlist Jasper owns (confirmed December 2026):
+- Editing a playlist the user owns (confirmed December 2026):
   `POST /youtubei/v1/browse/edit_playlist` with `{"playlistId": "PL...",
   "actions": [...]}` (no `VL`). `{"action": "ACTION_ADD_VIDEO", "addedVideoId":
   ...}` appends and returns the new entry's `setVideoId`; then `{"action":
@@ -205,8 +236,8 @@ for extending or repairing it:
 
 ## Getting or refreshing the YouTube Music cookie
 
-Jasper does this by hand, on any computer, then pastes the value into the
-`.env` above.
+The user does this by hand, on any computer, then pastes the value in where the
+cookie is kept (see above).
 
 1. Prefer Firefox: Chrome can bind Google sign-in cookies to the device, so
    copied cookies can stop working soon after.
@@ -215,5 +246,4 @@ Jasper does this by hand, on any computer, then pastes the value into the
    `browse` POST request, and copy the whole `cookie` request header.
 4. Close the private window without signing out (signing out cancels the
    cookies). Cookies captured this way usually last months.
-5. Rerun the failed script. For the records backup, run `./backup_youtube.sh`
-   from its folder; it skips playlists whose CSV for today already exists.
+5. Rerun the failed script.

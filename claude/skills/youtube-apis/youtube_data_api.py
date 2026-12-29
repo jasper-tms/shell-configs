@@ -5,8 +5,8 @@ Call the YouTube Data API v3 without ever handling the API key yourself.
 Keys are stored per Google account, one variable per account, named
 `YOUTUBE_API_KEY_` plus the account's email address with '@' written as '_at_'
 and every other character that is not a letter, digit or underscore written as
-'_'. For example the key for jasper.s.phelps@gmail.com is
-`YOUTUBE_API_KEY_jasper_s_phelps_at_gmail_com`. Keys are read only from the
+'_'. For example the key for someone@example.com is
+`YOUTUBE_API_KEY_someone_at_example_com`. Keys are read only from the
 environment (wherever it was set), and are never printed, returned, or
 included in error messages.
 
@@ -21,13 +21,13 @@ Use as a module:
     import sys, os
     sys.path.insert(0, os.path.expanduser('~/.agents/skills/youtube-apis'))
     import youtube_data_api
-    youtube_data_api.account = 'jasper.s.phelps@gmail.com'
+    youtube_data_api.account = 'someone@example.com'
     channel = youtube_data_api.get_channel(handle='@SomeHandle')
 
 or from the command line (prints JSON; run with --help for help):
 
     python3 ~/.agents/skills/youtube-apis/youtube_data_api.py \\
-        --account jasper.s.phelps@gmail.com uploads UC...
+        --account someone@example.com uploads UC...
 
 Only the Python standard library is used.
 """
@@ -59,7 +59,7 @@ class YouTubeApiError(Exception):
 def key_variable_name(account_email: str) -> str:
     """
     Return the name of the variable holding an account's key, for example
-    'YOUTUBE_API_KEY_jasper_s_phelps_at_gmail_com'.
+    'YOUTUBE_API_KEY_someone_at_example_com'.
     """
     return 'YOUTUBE_API_KEY_' + re.sub(r'\W', '_',
                                        account_email.replace('@', '_at_'))

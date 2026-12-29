@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Do things on YouTube and YouTube Music that need Jasper to be signed in.
+Do things on YouTube and YouTube Music that need you to be signed in.
 
 This uses the undocumented internal API behind music.youtube.com and
 www.youtube.com, signed in with browser cookies. Its layout can change without
 notice. For public data, use youtube_data_api.py instead.
 
 The cookie comes from the YOUTUBE_MUSIC_COOKIE environment variable, or else
-from the records repo's backup_youtube/.env. It is never printed, returned, or
+from the file named by the YOUTUBE_MUSIC_COOKIE_FILE environment variable, which
+holds a line like YOUTUBE_MUSIC_COOKIE="...". It is never printed, returned, or
 included in error messages.
 
 Use as a module:
@@ -21,8 +22,8 @@ or from the command line (prints JSON; run with --help for help):
 
     python3 ~/.agents/skills/youtube-apis/youtube_music_api.py liked-songs
 
-`add_to_playlist()` and `like_song()` change Jasper's account: only use them
-when he asked for that change.
+`add_to_playlist()` and `like_song()` change the signed-in account. Agents:
+only use them when the user asked for that change.
 
 Only the Python standard library is used.
 """
@@ -43,7 +44,9 @@ from typing import Iterator, Optional
 import youtube_data_api
 
 COOKIE_VARIABLE = 'YOUTUBE_MUSIC_COOKIE'
-COOKIE_FILE = os.path.expanduser('~/repos/jasper-tms/records/backup_youtube/.env')
+# The fallback is where Jasper keeps his; anyone else should set the variable
+COOKIE_FILE = os.path.expanduser(os.environ.get(
+    'YOUTUBE_MUSIC_COOKIE_FILE', '~/repos/jasper-tms/records/backup_youtube/.env'))
 # For each website: its address, and the client its own pages identify as
 SITES = {
     'music': ('https://music.youtube.com',
@@ -291,7 +294,7 @@ def add_to_playlist(playlist_id: str,
                     video_id: str,
                     before_video_id: Optional[str] = None) -> int:
     """
-    Add a video to a playlist Jasper owns, then check that nothing else in the
+    Add a video to a playlist you own, then check that nothing else in the
     playlist changed. YouTube sets the entry's "Date added" to now.
 
     Parameters
