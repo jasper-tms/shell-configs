@@ -68,15 +68,14 @@ scripts load them, and ask Jasper to paste new values in.
   digit or underscore written as `_` (shell names cannot hold `@` or `.`), so
   jasper.s.phelps@gmail.com's key is
   `YOUTUBE_API_KEY_jasper_s_phelps_at_gmail_com`. Read by
-  `youtube_data_api.py`, by the records repo's `backup_youtube_playlists.sh`
-  (account set at its top) and by movim/youtube-sports-video-channels. New code
-  should read the environment variable the same way and name its account
-  explicitly.
+  `youtube_data_api.py`, by the records repo's `backup_youtube.sh` (account set
+  at its top) and by movim/youtube-sports-video-channels. New code should read
+  the environment variable the same way and name its account explicitly.
 - movim/youtube-sports-video-channels reads the same variable: its account is
   `YOUTUBE_ACCOUNT` in `yt_channels/api.py`. Test it with `python
   scripts/check_credentials.py`, which never prints the key;
   `--show-key-suffix` prints its first and last 4 characters.
-- YouTube Music cookie: records repo, `backup_youtube_playlists/.env`, as
+- YouTube Music cookie: records repo, `backup_youtube/.env`, as
   `YOUTUBE_MUSIC_COOKIE="<cookie header value>"`.
 
 ## The Data API key
@@ -123,7 +122,7 @@ gcloud services api-keys create --project=<project> \
 ## YouTube Music's internal API
 
 Working implementation in bash with curl and jq: the Liked songs part of
-`~/repos/jasper-tms/records/backup_youtube_playlists/backup_youtube_playlists.sh`.
+`~/repos/jasper-tms/records/backup_youtube/backup_youtube.sh`.
 
 - Request: `POST https://music.youtube.com/youtubei/v1/browse?alt=json` with
   body `{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":
@@ -157,6 +156,15 @@ Working implementation in bash with curl and jq: the Liked songs part of
   `flexColumns` 0, 1, and 2 (join each column's run texts; artist runs link to
   `UC...` channel IDs). `.playlistItemData.voteSortValue` is the Unix time the
   song was liked (undocumented).
+- Subscriptions: browse ID `FEmusic_library_corpus_artists` lists subscribed
+  artists, 25 per page, most recently subscribed first. For every subscribed
+  channel, browse `FEchannels` on `https://www.youtube.com` instead (same
+  cookie; use that origin in the headers, URL and SAPISIDHASH, and client
+  `WEB`, version `2.<recent yyyymmdd>.01.00`). It returned all 567 at once; the
+  `continuationCommand` tokens in it are only its sort menu. Many artists have
+  different channel IDs in the two lists: browse the artist's channel ID and
+  read `subscribeButtonRenderer.channelId` for the channel in the other list.
+  `logged_in` appears twice in `FEchannels`.
 - The song count the page shows can exceed what it returns (4,025 shown and
   3,983 returned in October 2026, presumably unavailable songs), and a song
   liked twice appears twice with different like times.
@@ -173,6 +181,5 @@ Jasper does this by hand, on any computer, then pastes the value into the
    `browse` POST request, and copy the whole `cookie` request header.
 4. Close the private window without signing out (signing out cancels the
    cookies). Cookies captured this way usually last months.
-5. Rerun the failed script. For the records backup, run
-   `./backup_youtube_playlists.sh` from its folder; it skips playlists whose
-   CSV for today already exists.
+5. Rerun the failed script. For the records backup, run `./backup_youtube.sh`
+   from its folder; it skips playlists whose CSV for today already exists.
