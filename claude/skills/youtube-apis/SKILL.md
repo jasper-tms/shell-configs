@@ -165,6 +165,19 @@ Working implementation in bash with curl and jq: the Liked songs part of
   different channel IDs in the two lists: browse the artist's channel ID and
   read `subscribeButtonRenderer.channelId` for the channel in the other list.
   `logged_in` appears twice in `FEchannels`.
+- Editing a playlist Jasper owns (confirmed December 2026):
+  `POST /youtubei/v1/browse/edit_playlist` with `{"playlistId": "PL...",
+  "actions": [...]}` (no `VL`). `{"action": "ACTION_ADD_VIDEO", "addedVideoId":
+  ...}` appends and returns the new entry's `setVideoId`; then `{"action":
+  "ACTION_MOVE_VIDEO_BEFORE", "setVideoId": ...,
+  "movedSetVideoIdSuccessor": <setVideoId of the entry to go before>}` puts it
+  in place. Success is `"status": "STATUS_SUCCEEDED"`. "Date added" becomes
+  today.
+- For a public or unlisted playlist, get entry IDs and positions from the Data
+  API's `playlist_items`, not from YouTube Music, which swaps videos for their
+  song versions (different video IDs) and hides some entries. A Data API item
+  `id` is base64 of `<playlist ID>.<setVideoId>`. Read the playlist before and
+  after an edit to check that nothing else changed.
 - The song count the page shows can exceed what it returns (4,025 shown and
   3,983 returned in October 2026, presumably unavailable songs), and a song
   liked twice appears twice with different like times.
