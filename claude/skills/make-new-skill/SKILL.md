@@ -40,9 +40,11 @@ Before creating a new skill, you must do two things:
      respectively.
    - General purpose, machine-independent information? Use
      `~/repos/jasper-tms/shell-configs/claude/skills/`.
-   - Machine-specific information? Put the skill in `~/.agents/skills/`
-     directly, instead of putting the skill in a repo and then symlinking it
-     into this machine's `~/.agents/skills/`.
+   - Machine-specific information? If the user has a repo for that machine's
+     (or that type of machine's) configuration, use its `agent-skills/` folder
+     and symlink the skill into `~/.agents/skills/`. Look at where existing
+     symlinks in `~/.agents/skills/` point to find such a repo. If there isn't
+     one, put the skill in `~/.agents/skills/` directly.
 2. Check whether an existing skill already covers the topic by searching
    `~/.agents/skills/` and any `agent-skills` folders in relevant repos and org
    folders. If one or more exist, talk with the user about whether to extend an
@@ -88,8 +90,9 @@ sections) applies to every new skill.
      and create it if it doesn't, so that the new skill becomes visible to all
      future agents _working in that org or repo_ (which will auto-discover that
      folder).
-   - Nothing should need to be done for machine-specific skills since you were
-     supposed to make them directly in the auto-discovered `~/.agents/skills/`.
+   - After you make a machine-specific skill in a machine configuration repo,
+     symlink it into `~/.agents/skills/`. If you instead made it directly in
+     `~/.agents/skills/`, nothing more needs to be done.
 
 ## Test and iterate
 
