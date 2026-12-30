@@ -90,6 +90,12 @@ Each line below lists a single skill as `- <skill-name>: <skill-description>`. E
 ...
 ```
 
+### Copies of an index inside a project-* skill
+
+An organization's `project-*` skill may hold a copy of its project repo's
+index. A tidying leaves these copies alone: `sync_embedded_indexes.py`, next to
+`build_index.py`, refreshes them, run by a scheduled task of that organization.
+
 ### Skills symlinked from a repo that isn't cloned here
 
 A skills folder may hold symlinks to skills in sibling repos (e.g.
