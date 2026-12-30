@@ -25,6 +25,11 @@ root, prefixed with the repo's own directory name (e.g.
 `shell-configs/claude/skills`). That form is stable across every clone of
 the repo, so the committed INDEX.md stays correct on other machines. If the
 folder is not inside a git repository, its bare directory name is used.
+
+Several repos hold a copy of this script. The original is
+`claude/skills/tidy-repos-and-skills/build_index.py` in the
+`jasper-tms/shell-configs` repo: make changes there, then copy the file over
+the others so that they all stay identical.
 """
 import subprocess
 import sys
@@ -75,24 +80,33 @@ def repo_relative_folder(skills_dir: Path) -> str:
     repo's own directory name (e.g. `shell-configs/claude/skills`).
 
     This form is identical in every clone of the repo regardless of where
-    the clone lives, so it stays correct in the committed INDEX.md. If
-    skills_dir is not inside a git repository, its bare name is returned.
+    the clone lives, so it stays correct in the committed INDEX.md. In a
+    git worktree, the repo's name is taken from the main clone's folder,
+    not the worktree's. If skills_dir is not inside a git repository, its
+    bare name is returned.
     """
     skills_dir = skills_dir.resolve()
     try:
-        top = subprocess.run(
-            ["git", "-C", str(skills_dir), "rev-parse", "--show-toplevel"],
+        top, common_dir = subprocess.run(
+            ["git", "-C", str(skills_dir), "rev-parse",
+             "--path-format=absolute", "--show-toplevel", "--git-common-dir"],
             capture_output=True, text=True, check=True,
-        ).stdout.strip()
+        ).stdout.split("\n")[:2]
     except (subprocess.CalledProcessError, FileNotFoundError):
         return skills_dir.name
     repo_root = Path(top)
+    # The common git folder is `<main clone>/.git` for the main clone and
+    # all of its worktrees. Otherwise (a submodule, for example), fall back
+    # to the checkout's own folder name.
+    common_dir = Path(common_dir)
+    repo_name = (common_dir.parent.name if common_dir.name == ".git"
+                 else repo_root.name)
     relative = skills_dir.relative_to(repo_root)
-    # `repo_root.name / relative` unless skills_dir *is* the repo root, in
-    # which case relative is "." and we want just the repo name.
+    # `repo_name / relative` unless skills_dir *is* the repo root, in which
+    # case relative is "." and we want just the repo name.
     if str(relative) == ".":
-        return repo_root.name
-    return f"{repo_root.name}/{relative.as_posix()}"
+        return repo_name
+    return f"{repo_name}/{relative.as_posix()}"
 
 
 def git_ignored_names(skills_dir: Path, names: list[str]) -> set[str]:
@@ -103,11 +117,7 @@ def git_ignored_names(skills_dir: Path, names: list[str]) -> set[str]:
     This lets a skill be symlinked into the folder for local use and hidden
     from git via `.git/info/exclude` (or any .gitignore) without ever
     appearing in the committed INDEX.md. If skills_dir is not in a git
-    repository, nothing is treated as ignored. This mirrors the scoreTec
-    agent-skills repo's own build_index.py, so a folder that repo maintains
-    (for example scoreTec/agent-skills, which supports privately symlinked
-    skills) produces the identical INDEX.md whether that repo's script or this
-    one regenerates it.
+    repository, nothing is treated as ignored.
     """
     if not names:
         return set()
