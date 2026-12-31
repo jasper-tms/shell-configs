@@ -6,3 +6,10 @@ every_days = 1            # 7 for weekly
 # Optional; these are the defaults:
 time_limit_hours = 1      # it is stopped after this
 script = 'run.sh'
+
+# Optional: the keys and settings that each machine must set for this task in
+# ~/.config/scheduled-tasks/.env.<task>, with how to get each one from scratch.
+# [environment]
+# SOME_KEY = '''
+# https://<exact web page> > <what to click>. Needs <which permissions>.
+# '''

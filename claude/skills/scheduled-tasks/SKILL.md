@@ -47,8 +47,9 @@ anything that runs up to a few times a day.
    (PATH, API keys), with these variables:
    - `TASK_REPORT_FILE`: where to write its report (below).
    - `TASK_STATE_DIRECTORY`: a folder that stays between runs, for anything the
-     task must remember and for its credentials. Never keep these in the repo.
+     task must remember.
    - `RUN_HEADLESS_CLAUDE`: the script that launches a Claude agent.
+   - The keys and settings that it asks for in its `task.toml` (below).
 
    Start from a copy of a template in `templates/`:
    - `run-code.sh`: plain code.
@@ -65,7 +66,9 @@ anything that runs up to a few times a day.
    A task is due when its last successful run started at least `every_days`
    days ago, so a failed one is tried again the next day, and one missed while
    the machine was off runs as soon as it can.
-3. Link it on each machine that should run it. The name of the link is the name
+3. If it needs keys, or settings that differ between machines, declare them
+   (next section).
+4. Link it on each machine that should run it. The name of the link is the name
    of the task:
 
    ```bash
@@ -74,10 +77,42 @@ anything that runs up to a few times a day.
 
    If it matters when it runs, or this machine should run it more or less often
    than its default, change `config.toml` (below).
-4. Test it with `run_task.py --test <task>`, which prints the report. `--test`
+5. Test it with `run_task.py --test <task>`, which prints the report. `--test`
    keeps the run out of the email and does not count it as the task's run.
    Arguments after the task name go to its script. Then check the order and
    what is due with `run_queue.py --list`.
+
+## Keys and settings that a task needs
+
+A task never has keys, or details of the machine it runs on, in its repo.
+Instead, its `task.toml` names each environment variable that must be set, with
+instructions that let a user or agent get the value from scratch: the exact web
+page, what to click and which permissions to give.
+
+```toml
+[environment]
+SLACK_USER_TOKEN = '''
+https://api.slack.com/apps > your app > OAuth & Permissions > User OAuth Token.
+Needs the user scopes chat:write and im:history.
+'''
+```
+
+Each machine sets the values in `~/.config/scheduled-tasks/.env.<task>`, one
+file per task, readable only by the user (`chmod 600`):
+
+```bash
+export SLACK_USER_TOKEN='xoxp-...'
+```
+
+- Only that task gets the variables in its file. They override those from the
+  shell environment.
+- If a declared variable is not set, the task does not start, and the daily
+  email shows its instructions.
+- The user fills in the file. Do not read it.
+- A key that is a file, such as a Google service account's, stays a file, also
+  in `~/.config/scheduled-tasks/`. Its variable holds the path.
+- A Claude agent that the task launches inherits its variables. Remove those
+  that the agent does not need from its environment.
 
 ## The report
 
@@ -131,7 +166,8 @@ such as the number of failures. Remove the entry once the failure is over.
    `config.toml` if needed.
 2. Have the user create `~/.config/scheduled-tasks/.env.email-configuration`
    from `templates/email-configuration.txt`. It holds a password, so do not
-   read it.
+   read it. The same goes for the `.env.<task>` file of each task whose
+   `task.toml` has an `[environment]`.
 3. Optional: `~/.config/scheduled-tasks/before-each-task`, an executable that
    runs before every task, for example to repair the network connection
    (`templates/before-each-task`).
@@ -140,7 +176,7 @@ such as the number of failures. Remove the entry once the failure is over.
    email.
 
 To stop running a task here, for example because another machine takes it over,
-remove its link and its name in `config.toml`.
+remove its link, its name in `config.toml` and its `.env.<task>` file.
 
 ## Looking into a run
 

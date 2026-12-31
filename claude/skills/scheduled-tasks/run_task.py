@@ -41,9 +41,28 @@ SECONDS_TO_EXIT_AFTER_TERMINATE = 30
 
 # Cron's environment is nearly empty. .bashrc sets up PATH and API keys above
 # its interactive guard. It may also define an `exit` function for use inside
-# screen, which `exec` leaves behind.
-SHELL_WRAPPER = ('task=("$@"); . "$HOME/.bashrc"; '
-                 'cd "$(dirname "${task[0]}")" && exec "${task[@]}"')
+# screen, which `exec` leaves behind and `builtin` avoids.
+# Arguments: the task's environment file, a file to list missing variables in,
+# the names of the variables that the task needs, its script, its arguments.
+SHELL_WRAPPER = '''
+task_environment_file="$1" task_missing_file="$2" task_variables="$3"
+shift 3
+task=("$@")
+. "$HOME/.bashrc"
+if [ -e "$task_environment_file" ]; then
+    set -a
+    . "$task_environment_file"
+    set +a
+fi
+for task_variable in $task_variables; do
+    if [ -z "${!task_variable}" ]; then
+        echo "$task_variable is not set"
+        echo "$task_variable" >> "$task_missing_file"
+    fi
+done
+[ ! -e "$task_missing_file" ] || builtin exit 1
+cd "$(dirname "${task[0]}")" && exec "${task[@]}"
+'''
 
 
 @dataclasses.dataclass
@@ -56,6 +75,15 @@ class Task:
     every_days: int
     time_limit_hours: float
     exclude_from_queue: bool
+    # The variables it needs, each with instructions for getting its value
+    environment: dict
+
+    @property
+    def environment_file(self) -> pathlib.Path:
+        """
+        This machine's values for `environment`.
+        """
+        return CONFIG_DIRECTORY / f'.env.{self.name}'
 
 
 def load_config() -> tuple:
@@ -130,7 +158,8 @@ def load_tasks() -> tuple:
         try:
             folder = link.resolve(strict=True)
             settings = tomllib.loads((folder / 'task.toml').read_text())
-            unknown = set(settings) - {'every_days', 'time_limit_hours', 'script'}
+            unknown = set(settings) - {'every_days', 'time_limit_hours', 'script',
+                                       'environment'}
             if unknown:
                 raise ValueError(f'unknown settings in task.toml: {sorted(unknown)}')
             overrides = config['tasks'].get(name, {})
@@ -143,7 +172,8 @@ def load_tasks() -> tuple:
                         script=folder / settings.get('script', 'run.sh'),
                         every_days=settings['every_days'],
                         time_limit_hours=settings.get('time_limit_hours', 1),
-                        exclude_from_queue=settings.get('exclude_from_queue', False))
+                        exclude_from_queue=settings.get('exclude_from_queue', False),
+                        environment=settings.get('environment', {}))
             if not re.fullmatch(r'[A-Za-z0-9._-]+', name):
                 raise ValueError('its name may only have letters, digits, ".", "_" '
                                  'and "-"')
@@ -154,6 +184,12 @@ def load_tasks() -> tuple:
                 raise ValueError('time_limit_hours must be a number above 0')
             if type(task.exclude_from_queue) is not bool:
                 raise ValueError('exclude_from_queue must be true or false')
+            if type(task.environment) is not dict or not all(
+                    re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', variable)
+                    and isinstance(instructions, str) and instructions.strip()
+                    for variable, instructions in task.environment.items()):
+                raise ValueError('environment must give instructions for getting the '
+                                 'value of each variable')
             if not task.script.is_file():
                 raise ValueError(f'{task.script} does not exist')
         except (OSError, KeyError, TypeError, ValueError) as error:
@@ -232,6 +268,8 @@ def run_task(task: Task, arguments: list = (), test: bool = False) -> pathlib.Pa
     run_directory.mkdir(parents=True)
     if test:
         (run_directory / 'reported').touch()
+    report_path = run_directory / 'report.txt'
+    missing_variables_path = run_directory / 'missing_variables.txt'
     task_state_directory = STATE_DIRECTORY / 'tasks' / task.name
     task_state_directory.mkdir(parents=True, exist_ok=True)
 
@@ -239,7 +277,7 @@ def run_task(task: Task, arguments: list = (), test: bool = False) -> pathlib.Pa
         'HOME': str(pathlib.Path.home()),
         'PATH': f'{pathlib.Path.home()}/.local/bin:'
                 + os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin'),
-        'TASK_REPORT_FILE': str(run_directory / 'report.txt'),
+        'TASK_REPORT_FILE': str(report_path),
         'TASK_STATE_DIRECTORY': str(task_state_directory),
         'RUN_HEADLESS_CLAUDE': str(SKILL_DIRECTORY / 'run_headless_claude.sh'),
     }
@@ -270,7 +308,9 @@ def run_task(task: Task, arguments: list = (), test: bool = False) -> pathlib.Pa
 
         # In its own session, so that everything it started can be stopped.
         process = subprocess.Popen(
-            ['bash', '-c', SHELL_WRAPPER, 'run_task', str(task.script), *arguments],
+            ['bash', '-c', SHELL_WRAPPER, 'run_task', str(task.environment_file),
+             str(missing_variables_path), ' '.join(task.environment),
+             str(task.script), *arguments],
             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
             env=environment, start_new_session=True)
         try:
@@ -289,6 +329,17 @@ def run_task(task: Task, arguments: list = (), test: bool = False) -> pathlib.Pa
             if not isinstance(error, subprocess.TimeoutExpired):
                 raise
             run['stopped_after_hours'] = task.time_limit_hours
+
+        if missing_variables_path.exists():
+            missing = missing_variables_path.read_text().split()
+            report_path.write_text('\n\n'.join([
+                'STATUS: attention\n'
+                f"HEADLINE: it did not start, because {', '.join(missing)} "
+                f"{'is' if len(missing) == 1 else 'are'} not set",
+                f'Set this in {task.environment_file}, one line per variable, like '
+                "export NAME='value'. How to get the values:",
+                *(f'{variable}:\n{task.environment[variable].strip()}'
+                  for variable in missing)]) + '\n')
 
         run['finished'] = datetime.datetime.now().isoformat(timespec='seconds')
         run['exit_code'] = process.returncode
