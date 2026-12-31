@@ -54,7 +54,7 @@ missing:
   your own branch, comment on the issue, and change its labels without
   asking. That replaces the "ask the user first" steps of other skills (for
   example the commit script from `finishing-tasks-in-repos`, or the approval
-  step in `commenting-on-issues`). Follow every other part of those skills.
+  step in `posting-on-issues`). Follow every other part of those skills.
 - Prefix every `git push` with `CLAUDE_HEADLESS=1`, so your push attempts
   are accepted or rejected cleanly, never turning into a permission prompt
   that would leave you hanging forever. If a push is rejected, do not look
@@ -135,8 +135,8 @@ missing:
    come up yet.
 
 7. **Report back and hand off the issue** with one comment. Write only your
-   message to a file (follow `commenting-on-issues` for bare commit hashes,
-   if that skill is available). Include:
+   message to a file (follow `posting-on-issues` for bare commit hashes, if
+   that skill is available). Include:
    - a short summary of what you did, or the questions blocking you
    - the preview link, if any, and the branch, linked as
      `https://github.com/<owner>/<code-repo>/tree/<branch>`
