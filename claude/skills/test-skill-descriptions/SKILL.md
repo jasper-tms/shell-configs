@@ -26,12 +26,15 @@ three prompts under each heading, each annotated with its score:
 1. "<prompt>": X/2 Haiku 5.5 and Y/2 Sonnet 5.5
 ```
 
-Two rules make the fixture worth trusting:
+Three rules make the fixture worth trusting:
 
-- **Every prompt must have actually been run with the script below, with the
-  observed outcome matching the heading it is filed under.** Prompts that
-  merely look plausible turn the file into fiction that future agents will
-  trust as ground truth.
+- **Every prompt must have actually been run with the script below, and be
+  recorded with its real scores.** Prompts that merely look plausible turn the
+  file into fiction that future agents will trust as ground truth.
+- **File each prompt under the heading for what should happen, even if the
+  description fails it.** Keep prompts that should trigger but don't (or the
+  reverse), and add "(known weak spot: <what goes wrong>)" after the scores, so
+  that a future rewrite of the description can target them.
 - **The "should not trigger" prompts must be genuine near-misses** - adjacent
   enough that a sloppy description would wrongly catch them. For a skill about
   reading images in Python, "write me a haiku" proves nothing, while "read this
