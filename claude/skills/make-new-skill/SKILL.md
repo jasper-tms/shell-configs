@@ -135,11 +135,19 @@ cat "$(dirname "$(readlink -f ~/.agents/skills/make-new-skill)")/test-skill-desc
 
 ## Finalize
 
-Add the new skill to the machine's skill lookup table
-`~/.agents/skills/_SKILL_LISTING.md` (under the heading for the folder where
-its files really live), if that file exists.
+If the machine's skill lookup table `~/.agents/skills/_SKILL_LISTING.md`
+exists, update it whenever you add, rename, move or remove a skill. Skills go
+under the heading for the folder where their files really live. If the file (or
+the file it is a symlink to) is tracked by git, commit and push it yourself
+right away:
 
-Write a git commit script that adds and commits the new skill file(s),
-including `prompts-to-test-description.md`. (Note that `.claude` is typically
-globally gitignored, so the symlinks that help `claude` auto-detect the skill
-do not need to be addressed in git operations.)
+- You have the user's permission to do this, so do not ask or write a commit
+  script.
+- Commit the whole file, including lines that other agents left uncommitted,
+  but no other files. In the repo that holds the real file, run:
+  `git commit -m "<message>" -- <file> && git push`
+
+For everything else, write a git commit script that adds and commits the new
+skill file(s), including `prompts-to-test-description.md`. (Note that `.claude`
+is typically globally gitignored, so the symlinks that help `claude`
+auto-detect the skill do not need to be addressed in git operations.)

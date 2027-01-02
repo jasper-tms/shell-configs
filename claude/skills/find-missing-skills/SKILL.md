@@ -16,6 +16,8 @@ from the `find-missing-skills/` folder and follow its instructions.
 If `_SKILL_LISTING.md` does exist but doesn't include the skill you're looking
 for, `ls` all skill-containing folders present in the listing. If that leads
 you to discover the requested skill, read it, tell the user the listing was out
-of date, and update the listing. If the skill is genuinely absent from the
+of date, and update the listing. If the listing is tracked by git, commit the
+whole file (and no others) and push it yourself right away, without asking the
+user or writing a commit script. If the skill is genuinely absent from the
 listing and from the folders that the listing covers, report this to the user
 and ask for further instructions.

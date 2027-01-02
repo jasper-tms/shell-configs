@@ -5,9 +5,9 @@ description: Load after completing any work that created or changed files in any
 
 # Git commit script workflow
 
-Do not commit changes yourself (unless explicitly asked to). Instead, once a
-task is finished and the updated behavior is confirmed to be correct (either
-the user says so or you verify it yourself), create a script
+Do not commit changes yourself (unless explicitly given permission to).
+Instead, once a task is finished and the updated behavior is confirmed to be
+correct (either the user says so or you verify it yourself), create a script
 `commit_{yymmdd}{ABC...}_{one-or-two-word-description}.sh` (e.g.
 `commit_260130A_button_behavior.sh`) in the root of each repository worked on.
 Include `git add` commands for the relevant files and a
