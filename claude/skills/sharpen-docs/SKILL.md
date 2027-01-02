@@ -152,12 +152,12 @@ recorded scores. If no fixture exists, build one first; a description shortened
 without this check is unverified, so say so to the user if you skip it.
 
 The full procedure - fixture format, how to choose prompts, and how to run and
-score them from subagent transcripts - lives in a companion skill,
-**test-skill-descriptions**. It is deliberately NOT globally registered (to
-keep its description out of every agent's context), so you cannot load it with
-the Skill tool; read its `SKILL.md` directly. It sits next to this skill in the
-same real directory, so resolve this skill's own base directory to its real
-path (following the symlink) and read the sibling file:
+score them - lives in a companion skill, **test-skill-descriptions**. It is
+deliberately NOT globally registered (to keep its description out of every
+agent's context), so you cannot load it with the Skill tool; read its
+`SKILL.md` directly. It sits next to this skill in the same real directory, so
+resolve this skill's own base directory to its real path (following the
+symlink) and read the sibling file:
 
 ```bash
 cat "$(dirname "$(readlink -f ~/.agents/skills/sharpen-docs)")/test-skill-descriptions/SKILL.md"

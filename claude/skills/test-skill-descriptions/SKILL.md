@@ -1,6 +1,6 @@
 ---
 name: test-skill-descriptions
-description: How to test whether a skill's `description` line makes agents load the skill in the right situations and not others - trigger/discovery testing only, NOT whether the skill's body instructions produce correct results. Uses a prompts-to-test-description.md fixture scored from subagent transcripts. Load when writing or sharpening a skill's description line.
+description: How to test whether a skill's `description` line makes agents load the skill in the right situations and not others - trigger/discovery testing only, NOT whether the skill's body instructions produce correct results. Uses a prompts-to-test-description.md fixture scored in fresh `claude -p` processes. Load when writing or sharpening a skill's description line.
 ---
 
 # Skill: Testing that a skill description triggers correctly
@@ -28,7 +28,7 @@ three prompts under each heading, each annotated with its score:
 
 Two rules make the fixture worth trusting:
 
-- **Every prompt must have actually been run against subagents, with the
+- **Every prompt must have actually been run with the script below, with the
   observed outcome matching the heading it is filed under.** Prompts that
   merely look plausible turn the file into fiction that future agents will
   trust as ground truth.
@@ -39,36 +39,32 @@ Two rules make the fixture worth trusting:
   from neighboring skills' territory are good candidates.
 
 A passing "should not trigger" prompt is weaker evidence than a passing "should
-trigger" one, since a subagent can decline to load a skill for reasons
-unrelated to the description. Treat the negatives mainly as a regression guard
-against a later description getting broadened too far.
+trigger" one, since an agent can decline to load a skill for reasons unrelated
+to the description. Treat the negatives mainly as a regression guard against a
+later description getting broadened too far.
 
-## Running a prompt and scoring it
+## Running the prompts and scoring them
 
-Do NOT ask the subagent to report which skills it loaded - that primes it
-toward loading and relies on it self-reporting honestly. Give it the pure
-natural task, worded as a user actually would and never naming the skill, and
-read the ground truth off disk instead.
-
-Run each prompt against a small batch - a couple of Haiku and a couple of
-Sonnet subagents is enough to catch a description that only triggers half the
-time. Every subagent writes a full transcript to a
-`subagents/agent-<agentId>.jsonl` file, where `agentId` is returned in the
-Agent tool result.
-
-Locate that file by its globally-unique and working-directory-independent
-`agentId`, not by trying to build the path yourself. Use:
+Write each prompt as a pure natural task, worded as a user actually would and
+never naming the skill. Put the prompts in the fixture, then run:
 
 ```bash
-transcript=$(ls ~/.claude/projects/*/*/subagents/agent-<agentId>.jsonl 2>/dev/null)
-grep -q '"skill":"<skill-name-under-test>"' "$transcript" && echo LOADED || echo not-loaded
-grep -o '"message":{"model":"[^"]*"' "$transcript" | sort -u
+skills="$(dirname "$(readlink -f ~/.agents/skills/make-new-skill)")"
+"$skills/test-skill-descriptions/score-description.py" <skill folder> \
+    --directory <folder where the skill is available>
 ```
 
-Count only agents whose transcript loaded the skill under test, ignoring other
-skills the task legitimately pulls in (like a code-formatting skill). Record
-the result per prompt in the fixture's format, naming the model versions the
-second grep reports, not the ones the alias is assumed to mean.
+It runs every prompt in fresh `claude -p` processes, twice each on Haiku and
+Sonnet, and prints the scores in the fixture's format. Copy them into the
+fixture. Use `--runs 4` when a prompt's score is mixed.
+
+- Do not score descriptions with subagents. Claude Code copies the user's
+  latest message into them, which often names the skill or quotes its contents.
+- The agents can only load skills and read files. Every other tool is visible
+  to them but fails, so prompts can safely ask for real actions.
+- `--directory` must be the repo or folder itself for a skill that isn't in
+  `~/.agents/skills/`. The script reports an error if the skill isn't available
+  there.
 
 ## Fixing a description that fails its should-trigger prompts
 

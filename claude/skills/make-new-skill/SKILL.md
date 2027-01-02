@@ -96,59 +96,25 @@ sections) applies to every new skill.
 
 ## Test and iterate
 
-Test the new skill with subagents using the simplest available model (for
-Claude, that's currently Haiku).
+Test and iterate on both the skill's discovery and its content:
+1. **Discovery (does the `description` trigger the skill?)** — Follow the
+   `test-skill-descriptions` skill (see below), which runs natural prompts in
+   fresh `claude -p` processes. Do not use subagents for this: Claude Code
+   copies the user's latest message into them, which gives the skill away. If
+   the skill doesn't load when it should, sharpen the `description` (add the
+   words a user would actually use, the symptoms, the tool names) without
+   getting too verbose, then retest.
+2. **Content (does the loaded skill actually work?)** — Give a subagent, using
+   the simplest available model (for Claude, that's currently Haiku), a natural
+   task and the path of the `SKILL.md` to read first. Verify that its output is
+   correct, its thinking was clear and logical, and the skill gave it
+   everything it needed to reach the answer/solution quickly without getting
+   confused or having to figure things out itself. Check that what it got right
+   came from the skill and not from the copied user message.
 
-**First, confirm the skill is actually visible to subagents.** Launch a Haiku
-subagent, instructing it in the prompt not to use Read/Grep/Glob/Bash or any
-other file-inspection tool, and ask it to report the new skill's description.
-(The instruction matters: a subagent that can search the filesystem will find
-`SKILL.md` on disk and report its contents even when the skill is not actually
-loaded, which looks like a pass but tests nothing.) Subagents inherit the
-parent session's skill registry, so if the parent hasn't re-scanned since you
-created the skill, this fails. If the subagent can't report the skill
-description, you need `/reload-skills` to run before retrying:
-
-- **If you are running inside a `screen` session** (check `$STY` — a set,
-  non-empty `$STY` unambiguously names your own session, confirmed against
-  `screen -ls`), you can trigger the reload yourself instead of asking the
-  user: run `screen -S "$STY" -X stuff $'/reload-skills\r'` via the Bash tool.
-  This injects the command into your own terminal exactly as if it had been
-  typed at the keyboard, and — confirmed by testing — a slash command injected
-  this way actually executes (e.g. produces `/context`'s real usage report), it
-  doesn't just land as literal chat text you'd have to interpret yourself. Make
-  this your last action of the turn (no further tool calls after it) so the
-  command is submitted once the input box is idle, then let the turn end; the
-  reload will have happened by the time you pick the task back up.
-- **If `$STY` is unset** (not running in a screen), ask the user to run
-  `/reload-skills` themselves.
-
-Either way, then try asking a new subagent. If the subagent saw the skill on
-the first try, just proceed without reloading at all.
-
-Once we confirm that a subagent can see the new skill, test and iterate on both
-the skill's discovery and its content:
-1. **Discovery (does the `description` trigger the skill?)** — Give the
-   subagent a natural task or question that *should* trigger the skill, WITHOUT
-   naming the skill or pointing at its file. Verify the subagent chooses to
-   load the skill on its own. If it doesn't, the frontmatter `description`
-   isn't triggering well enough — sharpen it (add the words a user would
-   actually use, the symptoms, the tool names) without getting too verbose,
-   then retest.
-2. **Content (does the loaded skill actually work?)** — Once loaded, verify the
-   subagent's output is correct, its thinking was clear and logical, and the
-   skill gave it everything it needed to reach the answer/solution quickly
-   without getting confused or having to figure things out itself.
-
-Prefer testing both together via a natural-task-or-question prompt (just
-described in 1. Discovery). Only fall back to prompting the subagent directly
-to use the skill by name if you specifically want to test content in
-isolation — but know that doing so bypasses (and therefore doesn't test)
-discovery.
-
-If there was any suboptimality in the subagent's behavior, refine the skill
-file(s) to be more helpful and idiot-proof, then launch a new subagent to test
-the updated skill. Iterate until satisfied.
+If there was any suboptimality in the agents' behavior, refine the skill
+file(s) to be more helpful and idiot-proof, then test the updated skill with
+new agents. Iterate until satisfied.
 
 ### Record the discovery tests in `prompts-to-test-description.md`
 
@@ -159,9 +125,9 @@ skill) and check whether the rewrite still triggers in the right situations and
 stays quiet in the wrong ones.
 
 The procedure for the fixture's format, the rules for choosing good prompts,
-and how to run and score them from subagent transcripts lives in a companion
-skill, `test-skill-descriptions`. Read its `SKILL.md` directly (not using the
-Skill tool) using:
+and how to run and score them lives in a companion skill,
+`test-skill-descriptions`. Read its `SKILL.md` directly (not using the Skill
+tool) using:
 
 ```bash
 cat "$(dirname "$(readlink -f ~/.agents/skills/make-new-skill)")/test-skill-descriptions/SKILL.md"
