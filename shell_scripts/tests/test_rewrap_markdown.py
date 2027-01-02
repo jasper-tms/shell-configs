@@ -104,18 +104,62 @@ class TestParagraphs(RewrapTestCase):
 
 class TestInlineSpans(RewrapTestCase):
     def test_code_span_is_kept_whole_when_little_space_is_left(self):
-        # Moving the span to the next line leaves 17 empty columns.
         span = '`one two three four five six seven eight nine ten`'
         self.assertRewrapsTo('a' * 62 + ' ' + span + ' end\n',
                              'a' * 62 + '\n' + span + ' end\n')
 
-    def test_code_span_is_broken_when_a_lot_of_space_is_left(self):
-        # Moving the span to the next line would leave 39 empty columns.
+    def test_code_span_is_kept_whole_when_a_lot_of_space_is_left(self):
         span = '`one two three four five six seven eight nine ten`'
+        self.assertRewrapsTo('a' * 40 + ' ' + span + ' end\n',
+                             'a' * 40 + '\n' + span + ' end\n')
+
+    def test_command_in_prose_is_kept_whole(self):
         self.assertRewrapsTo(
-            'a' * 40 + ' ' + span + ' end\n',
-            'a' * 40 + ' `one two three four five six seven\neight nine ten`'
-            ' end\n')
+            markdown("""
+                Include `git add` commands for the relevant files and a `git commit -m "{commit
+                message}"` command. `chmod +x` the file so the user can run it.
+                """),
+            markdown("""
+                Include `git add` commands for the relevant files and a
+                `git commit -m "{commit message}"` command. `chmod +x` the file so the user can
+                run it.
+                """))
+
+    def test_punctuation_stays_attached_to_code_span(self):
+        span = '(`one two three four five six seven eight nine ten`),'
+        self.assertRewrapsTo('a' * 40 + ' ' + span + ' end\n',
+                             'a' * 40 + '\n' + span + ' end\n')
+
+    def test_double_backtick_code_span_is_kept_whole(self):
+        span = '``one two ` three four five six seven eight nine``'
+        self.assertRewrapsTo('a' * 40 + ' ' + span + ' end\n',
+                             'a' * 40 + '\n' + span + ' end\n')
+
+    def test_code_span_that_just_fits_on_a_line_is_kept_whole(self):
+        span = '`' + 'a' * 38 + ' ' + 'b' * 38 + '`'
+        self.assertEqual(len(span), 79)
+        self.assertRewrapsTo('see ' + span + '\n', 'see\n' + span + '\n')
+
+    def test_code_span_one_character_too_long_for_a_line_is_broken(self):
+        self.assertRewrapsTo(
+            'see `' + 'a' * 38 + ' ' + 'b' * 39 + '`\n',
+            'see `' + 'a' * 38 + '\n' + 'b' * 39 + '`\n')
+
+    def test_list_indentation_counts_towards_code_span_fitting(self):
+        # 78 characters, so it fits on a line but not with the indentation.
+        self.assertRewrapsTo(
+            '- see `' + 'a' * 38 + ' ' + 'b' * 37 + '`\n',
+            '- see `' + 'a' * 38 + '\n  ' + 'b' * 37 + '`\n')
+
+    def test_link_around_code_span_keeps_the_code_whole(self):
+        link = '[`one two three four five six seven`](https://x.io/a)'
+        self.assertRewrapsTo('a' * 40 + ' ' + link + ' end\n',
+                             'a' * 40 + '\n' + link + ' end\n')
+
+    def test_prose_between_code_spans_is_still_wrapped(self):
+        self.assertRewrapsTo(
+            '`one` ' + LONG + ' `two`\n',
+            '`one` ' + ' '.join(['word'] * 14) + '\nword word word `two`\n')
 
     def test_link_is_kept_whole_when_little_space_is_left(self):
         link = '[the long docs page](https://x.io/a)'
@@ -380,11 +424,11 @@ class TestPartialRewrap(RewrapTestCase):
             - `teamLinks/{token}` — a coach's shareable team link (issue #49),
               `<app root>?team=<token>` (such as
               `https://scoretec.app/react?team=<token>`); the id is a link token minted
-              like a player token. Fields: `clubId, ownerUid, active, settings,
-              currentRoundId, createdAt, updatedAt` — the settings and round are the team's
-              current version, rewritten by the coach page alongside the roster
-              (`applySettingsToTeamLinks`). Anyone may `get` it; only the owner may
-              write it.
+              like a player token. Fields:
+              `clubId, ownerUid, active, settings, currentRoundId, createdAt, updatedAt` —
+              the settings and round are the team's current version, rewritten by the coach
+              page alongside the roster (`applySettingsToTeamLinks`). Anyone may `get` it;
+              only the owner may write it.
             ''')
         result = rewrap(original, lines=[2])
         self.assertEqual(result, expected)
@@ -446,6 +490,55 @@ class TestPartialRewrap(RewrapTestCase):
             + ' '.join(['word'] * 16) + '\n'
             'word word word word  \nshort\nlines\n',
             lines=[1])
+
+    def test_edit_before_a_split_code_span_makes_it_whole(self):
+        self.assertRewrapsTo(
+            markdown("""
+                Edited text that comes right before some command, such as the `git commit -m
+                "message"` one, which is split.
+                """),
+            markdown("""
+                Edited text that comes right before some command, such as the
+                `git commit -m "message"` one, which is split.
+                """), lines=[1])
+
+    def test_edit_after_a_split_code_span_makes_it_whole(self):
+        self.assertRewrapsTo(
+            markdown("""
+                Some text that comes right before some command, such as the `git commit -m
+                "message"` one, which is split over two lines.
+                The edited line.
+                """),
+            markdown("""
+                Some text that comes right before some command, such as the
+                `git commit -m "message"` one, which is split over two lines. The edited line.
+                """), lines=[3])
+
+    def test_prose_after_a_split_code_span_is_not_mistaken_for_code(self):
+        # The rewrap would start at line 2, in the middle of a code span.
+        # Pairing its closing backtick with the next opening one would treat
+        # the prose between the two spans as code and keep it whole.
+        self.assertRewrapsTo(
+            markdown("""
+                Some text that comes right before some command, such as the `git commit -m
+                "message"` one, and then
+                an edited line with quite a few more words in it before `another command`.
+                """),
+            markdown("""
+                Some text that comes right before some command, such as the
+                `git commit -m "message"` one, and then an edited line with quite a few more
+                words in it before `another command`.
+                """), lines=[3])
+
+    def test_split_code_span_far_from_the_edit_is_left_alone(self):
+        text = markdown("""
+            Some text that comes right before some command, such as the `git commit -m
+            "message"` one, which is split over two lines and followed by enough words that
+            this line is also full, as is the next one, so that nothing needs to move here,
+            and then this line, which is the one that someone has edited in their commit to
+            say something else.
+            """)
+        self.assertUnchanged(text, lines=[5])
 
     def test_touched_verbatim_block_is_unchanged(self):
         self.assertUnchanged(f'```\n{LONG} {LONG}\n```\n', lines=[2])

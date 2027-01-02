@@ -71,10 +71,11 @@ INLINE_LINK = re.compile(r'\[[^\[\]\n]*\](?:\([^()\s]*\)|\[[^\[\]\n]*\])')
 BLOCK_STARTING_WORD = re.compile(
     r'(#{1,6}|[-+*]|\d{1,9}[.)]|=+|-+|_+)$|>|\||`{3}|~{3}|<[A-Za-z/!?]'
     r'|\$\$|\[\^')
-# A code span or link is kept whole on the next line, so it stays searchable
-# in the raw file, unless that would leave more than this many columns empty
-# at the end of the line before it.
-MOST_EMPTY_COLUMNS_BEFORE_SPAN = 20
+CODE_SPAN = re.compile(r'(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)')
+# A link is kept whole on the next line, so it stays searchable in the raw
+# file, unless that would leave more than this many columns empty at the end
+# of the line before it. Code spans are kept whole however many it leaves.
+MOST_EMPTY_COLUMNS_BEFORE_LINK = 20
 
 
 def display_width(text):
@@ -98,7 +99,7 @@ def split_into_words(text):
     Split paragraph text at spaces, but never inside an inline code span,
     an inline HTML tag, or right after a backslash escape, since breaking
     there would change how the text renders, nor inside a link, so it stays
-    searchable (fill may still break code spans and links when needed).
+    searchable (fill may still break ones that are too long, and links).
     """
     words = []
     current = []
@@ -141,9 +142,10 @@ def fill(words, first_prefix, rest_prefix, width):
     Greedily pack `words` into lines no wider than `width` (prefix
     included). A word that alone is too long gets its own overlong line,
     except that a code span or HTML tag too long for any line is broken at
-    its spaces (which renders identically). A code span or link is also
-    broken at its spaces when moving it whole to the next line would leave
-    more than MOST_EMPTY_COLUMNS_BEFORE_SPAN columns empty.
+    its spaces (which renders identically). A link is also broken at its
+    spaces when moving it whole to the next line would leave more than
+    MOST_EMPTY_COLUMNS_BEFORE_LINK columns empty, unless that could break a
+    code span in its text.
     """
     pieces = []
     for word in words:
@@ -163,8 +165,10 @@ def fill(words, first_prefix, rest_prefix, width):
             line.append(word)
             continue
         empty_columns = width - display_width(prefix + ' '.join(line))
-        if (' ' in word and ('`' in word or '[' in word)
-                and empty_columns > MOST_EMPTY_COLUMNS_BEFORE_SPAN):
+        if (' ' in word and '[' in word
+                and empty_columns > MOST_EMPTY_COLUMNS_BEFORE_LINK
+                and not any(' ' in code for _, code
+                            in CODE_SPAN.findall(word))):
             pieces[position:position] = [
                 piece for piece in word.split(' ') if piece]
             continue
@@ -191,8 +195,9 @@ def rewrap_segment(texts, originals, touched, prefix, rest_prefix, width):
     re-wrap the whole stretch, or the set of offsets into it that changed,
     in which case only the changed lines plus one line on either side are
     re-wrapped (so the edit can absorb words from, or push words onto, its
-    neighbors), extended as far as the change cascades, and all other lines
-    are left exactly as written.
+    neighbors), extended as far as the change cascades and to the ends of any
+    code span it would otherwise cut through, and all other lines are left
+    exactly as written.
     """
     if touched is not None and not touched:
         return list(originals)
@@ -202,14 +207,32 @@ def rewrap_segment(texts, originals, touched, prefix, rest_prefix, width):
         start = max(0, min(touched) - 1)
         end = min(len(texts), max(touched) + 2)
         last_touched = max(touched)
+    # Find the lines that start inside a code span, by counting the
+    # non-space characters up to the start of each line and each span.
+    starts_inside_code = set()
+    line_starts = [0]
+    for text in texts:
+        line_starts.append(line_starts[-1] + len(''.join(text.split())))
+    word_start = 0
+    for word in split_into_words(' '.join(text.strip() for text in texts)):
+        word_end = word_start + len(''.join(word.split()))
+        if '`' in word and ' ' in word:
+            starts_inside_code.update(
+                number for number, line_start in enumerate(line_starts)
+                if word_start < line_start < word_end)
+        word_start = word_end
     # Pull in earlier lines that have room for the first word of the line
-    # after them.
+    # after them, or that hold the start of a code span it continues.
     while start > 0:
         first_word = split_into_words(texts[start].strip())[:1]
-        if not first_word or display_width(
-                originals[start - 1].rstrip() + ' ' + first_word[0]) > width:
+        if (start not in starts_inside_code
+                and (not first_word or display_width(
+                    originals[start - 1].rstrip() + ' ' + first_word[0])
+                    > width)):
             break
         start -= 1
+    while end in starts_inside_code:
+        end += 1
     while True:
         words = split_into_words(
             ' '.join(text.strip() for text in texts[start:end]))
@@ -220,6 +243,8 @@ def rewrap_segment(texts, originals, touched, prefix, rest_prefix, width):
         for number in range(len(filled) - 1):
             remaining = ' '.join(filled[number + 1:]).split()
             for original_number in range(last_touched + 1, end):
+                if original_number in starts_inside_code:
+                    continue
                 if ' '.join(texts[original_number:end]).split() == remaining:
                     return (originals[:start] + filled[:number + 1]
                             + originals[original_number:])
@@ -228,6 +253,8 @@ def rewrap_segment(texts, originals, touched, prefix, rest_prefix, width):
         # The new line breaks don't line up yet, so the change cascades onto
         # the next line too.
         end += 1
+        while end in starts_inside_code:
+            end += 1
 
 
 def interrupts_paragraph(line):
