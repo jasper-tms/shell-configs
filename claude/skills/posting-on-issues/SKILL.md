@@ -10,11 +10,14 @@ comment on one.
 
 ## Get approval before making a post or edit
 
-Show the user each comment draft (or edit draft) and wait for their approval
-before posting, unless the user has already given you standing authority to
-post without individual review — for example a workflow, a scheduled agent, or
-an explicit statement along the lines of "{post comments / make updates} {to
-github / on issues} {without asking / independently}".
+Show the user each comment draft (or edit draft) and wait for an explicit yes
+to posting it. A general "go ahead", "keep working" or "sounds good" is not
+enough, even right after you asked about posting along with other work: do the
+other work, then ask about the post on its own. The only exception is when the
+user has already given you standing authority to post without individual review
+— for example a workflow, a scheduled agent, or an explicit statement along the
+lines of "{post comments / make updates} {to github / on issues} {without
+asking / independently}".
 
 ## Assigning and tagging people
 
